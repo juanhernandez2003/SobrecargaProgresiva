@@ -81,4 +81,15 @@ describe('regla de sobrecarga', () => {
     expect(e.volumenFaltante).toBe(1200)
     expect(e.repsNecesarias).toBeNull()
   })
+
+  it('el dropset suma volumen y reps pero no peso máximo (RN-48)', () => {
+    const hoy = [s(40, 10), s(40, 10), { peso: 40, reps: 10, drops: [s(30, 6)] }]
+    const e = evaluarSobrecarga(series(3, 40, 10), hoy)
+    expect(e.resultado).toBe('LOGRADA')
+    expect(e.superoVolumen).toBe(true)
+    expect(e.superoPeso).toBe(false)
+    expect(e.volumenHoy).toBe(1380)
+    expect(e.repsHoy).toBe(36)
+    expect(e.pesoMaxHoy).toBe(40)
+  })
 })

@@ -1,4 +1,4 @@
-// Regla de sobrecarga progresiva (RN-25 a RN-29).
+// Regla de sobrecarga progresiva (RN-25 a RN-29, con dropsets RN-48).
 // Copia exacta de backend/.../dominio/EvaluadorSobrecarga.java para mostrar el pop-up sin esperar a la red.
 // Si cambias una, cambia la otra y sus tests (los casos son los mismos en ambos lados).
 import type { Evaluacion } from '../api/tipos'
@@ -6,14 +6,16 @@ import type { Evaluacion } from '../api/tipos'
 export interface SerieDato {
   peso: number
   reps: number
+  /** RN-48: las bajadas suman al volumen y a las reps totales, no al peso máximo. */
+  drops?: SerieDato[] | null
 }
 
 const EPS = 1e-9
 
 const redondear = (v: number) => Math.round(v * 100) / 100
-const volumen = (s: SerieDato[]) => s.reduce((t, x) => t + x.peso * x.reps, 0)
+const volumen = (s: SerieDato[]): number => s.reduce((t, x) => t + x.peso * x.reps + volumen(x.drops ?? []), 0)
 const pesoMaximo = (s: SerieDato[]) => s.reduce((m, x) => Math.max(m, x.peso), 0)
-const repsTotales = (s: SerieDato[]) => s.reduce((t, x) => t + x.reps, 0)
+const repsTotales = (s: SerieDato[]): number => s.reduce((t, x) => t + x.reps + repsTotales(x.drops ?? []), 0)
 
 export function evaluarSobrecarga(anterior: SerieDato[] | null | undefined, hoy: SerieDato[]): Evaluacion {
   const volHoy = redondear(volumen(hoy))

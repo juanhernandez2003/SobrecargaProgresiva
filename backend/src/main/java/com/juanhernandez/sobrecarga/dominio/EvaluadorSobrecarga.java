@@ -3,7 +3,7 @@ package com.juanhernandez.sobrecarga.dominio;
 import java.util.List;
 
 /**
- * Regla de sobrecarga progresiva (RN-25 a RN-29). Lógica pura: sin base de datos ni Spring.
+ * Regla de sobrecarga progresiva (RN-25 a RN-29, con dropsets RN-48). Lógica pura: sin base de datos ni Spring.
  *
  * <p>El frontend tiene una copia exacta en {@code frontend/src/dominio/sobrecarga.ts} para poder
  * mostrar el pop-up sin esperar a la red. Si cambias esta regla, cambia también esa copia y sus tests.
@@ -73,7 +73,7 @@ public final class EvaluadorSobrecarga {
     }
 
     static int repsTotales(List<SerieDato> series) {
-        return series.stream().mapToInt(SerieDato::reps).sum();
+        return series.stream().mapToInt(SerieDato::repsTotales).sum();
     }
 
     private static double redondear(double valor) {

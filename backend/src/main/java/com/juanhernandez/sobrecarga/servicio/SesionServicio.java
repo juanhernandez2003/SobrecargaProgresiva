@@ -1,11 +1,13 @@
 package com.juanhernandez.sobrecarga.servicio;
 
 import com.juanhernandez.sobrecarga.api.SesionDtos.CrearSesionRequest;
+import com.juanhernandez.sobrecarga.api.SesionDtos.DropDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
 import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
 import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
+import com.juanhernandez.sobrecarga.modelo.DropSerie;
 import com.juanhernandez.sobrecarga.modelo.Ejercicio;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
@@ -65,14 +67,34 @@ public class SesionServicio {
             throw new SolicitudInvalidaException("Máximo " + medida.maxRegistro()
                     + (medida == Medida.TIEMPO ? " segundos" : " reps") + " por serie");
         }
+        List<DropSerie> drops = validarDrops(req, medida);
         Serie serie = series.findById(id)
                 .orElseGet(() -> new Serie(id, req.sesionId(), req.ejercicioId(), Instant.now()));
         if (!serie.getSesionId().equals(req.sesionId()) || !serie.getEjercicioId().equals(req.ejercicioId())) {
             throw new ConflictoException("La serie ya existe en otra sesión o ejercicio");
         }
         serie.actualizar(req.numero(), req.peso(), req.reps(),
-                ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad());
+                ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad(), drops);
         return SerieDto.de(series.save(serie));
+    }
+
+    /** RN-47: el dropset es solo para ejercicios por repeticiones y cada bajada lleva menos peso que la anterior. */
+    private static List<DropSerie> validarDrops(GuardarSerieRequest req, Medida medida) {
+        List<DropDto> pedidos = req.drops() == null ? List.of() : req.drops();
+        if (pedidos.isEmpty()) {
+            return List.of();
+        }
+        if (medida == Medida.TIEMPO) {
+            throw new SolicitudInvalidaException("Los dropsets son solo para ejercicios por repeticiones");
+        }
+        double previo = req.peso();
+        for (DropDto d : pedidos) {
+            if (d.peso() >= previo - 1e-6) {
+                throw new SolicitudInvalidaException("Cada dropset debe llevar menos peso que el anterior");
+            }
+            previo = d.peso();
+        }
+        return pedidos.stream().map(d -> new DropSerie(d.peso(), d.reps(), d.unidad())).toList();
     }
 
     /** RN-20: borra la serie y renumera las siguientes del mismo ejercicio. Borrar algo que no existe no falla. */

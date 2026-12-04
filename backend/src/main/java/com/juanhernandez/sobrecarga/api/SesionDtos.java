@@ -3,7 +3,9 @@ package com.juanhernandez.sobrecarga.api;
 import com.juanhernandez.sobrecarga.dominio.Evaluacion;
 import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
+import com.juanhernandez.sobrecarga.modelo.DropSerie;
 import com.juanhernandez.sobrecarga.modelo.Serie;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -21,12 +23,23 @@ public final class SesionDtos {
     private SesionDtos() {
     }
 
-    /** `peso` siempre en kg; `unidad` es la unidad en que se registró (RN-39). */
+    /** Una bajada de un dropset (RN-47). `peso` en kg; `unidad` = la del registro. */
+    public record DropDto(
+            @DecimalMin("0") @DecimalMax("1000") double peso,
+            @Min(1) @Max(200) int reps,
+            Unidad unidad) {
+        public static DropDto de(DropSerie d) {
+            return new DropDto(d.getPeso(), d.getReps(), d.getUnidad());
+        }
+    }
+
+    /** `peso` siempre en kg; `unidad` es la unidad en que se registró (RN-39); `drops` = dropset (RN-47). */
     public record SerieDto(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
-                           Integer descansoSeg, boolean adicional, Unidad unidad) {
+                           Integer descansoSeg, boolean adicional, Unidad unidad, List<DropDto> drops) {
         public static SerieDto de(Serie s) {
             return new SerieDto(s.getId(), s.getSesionId(), s.getEjercicioId(), s.getNumero(), s.getPeso(),
-                    s.getReps(), s.getDescansoSeg(), s.isAdicional(), s.getUnidad());
+                    s.getReps(), s.getDescansoSeg(), s.isAdicional(), s.getUnidad(),
+                    s.getDrops().stream().map(DropDto::de).toList());
         }
     }
 
@@ -76,7 +89,7 @@ public final class SesionDtos {
 
     /**
      * RN-18: peso 0–1000 kg, reps 1–200 (o segundos hasta 10 h en ejercicios por tiempo, RN-45; lo valida el
-     * servicio). RN-39: `peso` en kg; `unidad` (null = kg) es la del registro.
+     * servicio). RN-39: `peso` en kg; `unidad` (null = kg) es la del registro. RN-47: hasta 5 bajadas de dropset.
      */
     public record GuardarSerieRequest(
             @NotBlank @Size(max = 36) String sesionId,
@@ -86,6 +99,7 @@ public final class SesionDtos {
             @Min(1) @Max(36000) int reps,
             Integer descansoSeg,
             boolean adicional,
-            Unidad unidad) {
+            Unidad unidad,
+            @Size(max = 5) List<@Valid DropDto> drops) {
     }
 }

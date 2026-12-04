@@ -166,6 +166,7 @@ public class ConsultaServicio {
     }
 
     private static List<SerieDato> datos(List<SerieDto> lista) {
-        return lista.stream().map(s -> new SerieDato(s.peso(), s.reps())).toList();
+        return lista.stream().map(s -> new SerieDato(s.peso(), s.reps(), s.drops() == null ? List.of()
+                : s.drops().stream().map(d -> new SerieDato(d.peso(), d.reps())).toList())).toList();
     }
 }

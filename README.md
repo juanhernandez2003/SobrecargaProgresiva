@@ -6,7 +6,7 @@ App personal para registrar pesos, repeticiones y descansos en el gym y ver, ser
 - **Backend:** Java 21 + Spring Boot 3.5 + JPA (`backend/`). H2 en archivo para local, PostgreSQL en producción.
 - **Un solo despliegue:** Spring Boot sirve la API en `/api` y el front compilado en `/` (ver `Dockerfile`).
 
-Las reglas de negocio (RN-01 a RN-46) están en `docs/reglas-de-negocio.md`. El código las cita por número.
+Las reglas de negocio (RN-01 a RN-49) están en `docs/reglas-de-negocio.md`. El código las cita por número.
 
 ```
 backend/

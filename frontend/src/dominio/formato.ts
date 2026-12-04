@@ -1,4 +1,4 @@
-import type { AnteriorDto, Medida, SerieDto, Unidad } from '../api/tipos'
+import type { AnteriorDto, DropDto, Medida, SerieDto, Unidad } from '../api/tipos'
 
 /** RN-12: '2026-11-27' → '27/11' */
 export function fechaCorta(iso: string): string {
@@ -92,12 +92,28 @@ export function cantidad(valor: number, medida: Medida): string {
 }
 
 /** '45 lb × 10', '12 reps' a peso corporal; por tiempo: '1:30' o '10 kg × 45 s'. En la unidad de la vista. */
-export function textoSerie(s: Pick<SerieDto, 'peso' | 'reps' | 'unidad'>, vista: Vista, medida: Medida = 'REPS'): string {
+export function textoSerie(
+  s: Pick<SerieDto, 'peso' | 'reps' | 'unidad' | 'drops'>, vista: Vista, medida: Medida = 'REPS',
+): string {
   const tiempo = medida === 'TIEMPO'
   if (s.peso === 0) return tiempo ? duracion(s.reps) : `${s.reps} reps`
   const original = unidadDe(s)
   const u = unidadVisible(vista, original)
-  return `${textoPeso(s.peso, u, u === original)} × ${tiempo ? duracion(s.reps) : s.reps}`
+  return `${textoPeso(s.peso, u, u === original)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
+}
+
+/** RN-47: las bajadas del dropset van seguidas de la serie, en la misma unidad: " → 30 × 6 → 20 × 5". */
+export function textoDrops(drops: DropDto[] | null | undefined, u: Unidad): string {
+  return (drops ?? []).map((d) => ` → ${numPeso(d.peso, u, unidadDe(d) === u)} × ${d.reps}`).join('')
+}
+
+/** RN-49: peso sugerido para una bajada nueva: ~20 % menos, redondeado hacia abajo al paso (2.5 kg / 5 lb). */
+export function pesoBajada(previoKg: number, u: Unidad): number {
+  const paso = u === 'LB' ? 5 : 2.5
+  const previo = desdeKg(previoKg, u)
+  let valor = Math.floor((previo * 0.8) / paso + 1e-9) * paso
+  if (valor >= previo - 1e-9) valor = previo - paso
+  return aKg(Math.max(0, valor), u)
 }
 
 /** Unidad en que se muestra un grupo de series: la de la vista, o la común si es 'original' (kg si se mezclan). */
@@ -128,7 +144,9 @@ export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida =
         ? duracion(reps[0])
         : `${duracion(Math.min(...reps))}–${duracion(Math.max(...reps))}`
       : rango(String(Math.min(...reps)), String(Math.max(...reps)), 'reps')
-  return `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${repsTxt} · ${pesoTxt}`
+  const conDrop = series.filter((s) => (s.drops ?? []).length > 0).length
+  const dropTxt = conDrop === 0 ? '' : ` · ${conDrop} ${conDrop === 1 ? 'dropset' : 'dropsets'}`
+  return `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${repsTxt} · ${pesoTxt}${dropTxt}`
 }
 
 export function resumenAnterior(anterior: AnteriorDto | null, vista: Vista, medida: Medida = 'REPS'): string {

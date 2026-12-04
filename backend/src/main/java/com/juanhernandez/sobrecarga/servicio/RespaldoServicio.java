@@ -2,12 +2,14 @@ package com.juanhernandez.sobrecarga.servicio;
 
 import com.juanhernandez.sobrecarga.api.RespaldoDto;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.DiaR;
+import com.juanhernandez.sobrecarga.api.RespaldoDto.DropR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.EjercicioDiaR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.EjercicioR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SerieR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SesionR;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
 import com.juanhernandez.sobrecarga.modelo.DiaRutina;
+import com.juanhernandez.sobrecarga.modelo.DropSerie;
 import com.juanhernandez.sobrecarga.modelo.Ejercicio;
 import com.juanhernandez.sobrecarga.modelo.EjercicioDia;
 import com.juanhernandez.sobrecarga.modelo.Serie;
@@ -58,7 +60,8 @@ public class RespaldoServicio {
                         s.getIniciadaEn(), s.getFinalizadaEn())).toList(),
                 series.findAll().stream().map(s -> new SerieR(s.getId(), s.getSesionId(), s.getEjercicioId(),
                         s.getNumero(), s.getPeso(), s.getReps(), s.getDescansoSeg(), s.isAdicional(),
-                        s.getRegistradaEn(), s.getUnidad())).toList());
+                        s.getRegistradaEn(), s.getUnidad(), s.getDrops().stream()
+                        .map(d -> new DropR(d.getPeso(), d.getReps(), d.getUnidad())).toList())).toList());
     }
 
     /** Reemplaza TODO el contenido por el del respaldo. */
@@ -66,7 +69,9 @@ public class RespaldoServicio {
         if (respaldo == null || respaldo.version() != RespaldoDto.VERSION_ACTUAL) {
             throw new SolicitudInvalidaException("Versión de respaldo no soportada");
         }
-        series.deleteAllInBatch();
+        // deleteAll (no en lote) para que también se borren las bajadas de los dropsets (tabla serie_drop)
+        series.deleteAll();
+        series.flush();
         sesiones.deleteAllInBatch();
         ejerciciosDia.deleteAllInBatch();
         dias.deleteAllInBatch();
@@ -90,7 +95,9 @@ public class RespaldoServicio {
                 .map(s -> {
                     Serie serie = new Serie(s.id(), s.sesionId(), s.ejercicioId(),
                             s.registradaEn() != null ? s.registradaEn() : Instant.now());
-                    serie.actualizar(s.numero(), s.peso(), s.reps(), s.descansoSeg(), s.adicional(), s.unidad());
+                    serie.actualizar(s.numero(), s.peso(), s.reps(), s.descansoSeg(), s.adicional(), s.unidad(),
+                            lista(s.drops()).stream().map(d -> new DropSerie(d.peso(), d.reps(), d.unidad()))
+                                    .toList());
                     return serie;
                 })
                 .toList());

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
 import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
+import { dropDesde, EditorDrops, validarDrops, type DropForm } from '../componentes/EditorDrops'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { SelectorVista } from '../componentes/SelectorVista'
@@ -287,10 +288,12 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
     return valorInicial(s.pesoKg, s.unidad)
   })
   const [reps, setReps] = useState('')
+  const [drops, setDrops] = useState<DropForm[]>([])
   const medida = medidaDe(p)
   const ref = p.anterior?.series[n - 1]
   const repsGuia = ref?.reps ?? null
   const valido = validar(peso, reps, medida)
+  const { listos } = validarDrops(drops, peso)
 
   return (
     <>
@@ -312,11 +315,14 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
           alVacio={(d) => (repsGuia !== null ? repsGuia + d : p.repsMin)}
         />
         )}
+        {medida === 'REPS' && (
+          <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} guias={ref?.drops ?? []} />
+        )}
         <button
           type="button"
           className="boton grande"
-          disabled={!valido}
-          onClick={() => valido && registrarSerie(valido.pesoKg, valido.reps, peso.unidad)}
+          disabled={!valido || !listos}
+          onClick={() => valido && listos && registrarSerie(valido.pesoKg, valido.reps, peso.unidad, listos)}
         >
           Terminar serie
         </button>
@@ -456,7 +462,9 @@ function EditarSerie({ serie, medida, onCerrar }: { serie: SerieDto | null; medi
 function EditarSerieForm({ serie, medida, onCerrar }: { serie: SerieDto; medida: Medida; onCerrar: () => void }) {
   const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(serie.peso, unidadDe(serie)))
   const [reps, setReps] = useState(medida === 'TIEMPO' ? duracionEditable(serie.reps) : String(serie.reps))
+  const [drops, setDrops] = useState<DropForm[]>(() => (serie.drops ?? []).map(dropDesde))
   const valido = validar(peso, reps, medida)
+  const { listos } = validarDrops(drops, peso)
   return (
     <div className="formulario-serie">
       <CampoPeso valor={peso} onCambio={setPeso} />
@@ -465,8 +473,9 @@ function EditarSerieForm({ serie, medida, onCerrar }: { serie: SerieDto; medida:
       ) : (
         <Stepper etiqueta="Reps" valor={reps} onCambio={setReps} paso={1} min={1} max={REPS_MAX} />
       )}
-      <button type="button" className="boton grande" disabled={!valido} onClick={() => {
-        if (valido) editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad)
+      {medida === 'REPS' && <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} />}
+      <button type="button" className="boton grande" disabled={!valido || !listos} onClick={() => {
+        if (valido && listos) editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, listos)
         onCerrar()
       }}>
         Guardar

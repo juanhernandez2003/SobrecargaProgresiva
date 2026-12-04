@@ -1,7 +1,7 @@
 // Sesión en curso. Vive en el teléfono (RN-36, RN-37): cada acción actualiza el estado local al instante,
 // lo guarda en localStorage y encola el cambio para el servidor.
 import { useSyncExternalStore } from 'react'
-import type { DiaCiclo, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
+import type { DiaCiclo, DropDto, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
 import { hoyIso, uuid } from '../dominio/formato'
 import { guardar, leer } from './almacen'
 import { encolar } from './cola'
@@ -91,6 +91,7 @@ function cuerpoSerie(x: SerieDto) {
   return {
     sesionId: x.sesionId, ejercicioId: x.ejercicioId, numero: x.numero, peso: x.peso, reps: x.reps,
     descansoSeg: x.descansoSeg, adicional: x.adicional, unidad: x.unidad ?? 'KG',
+    drops: (x.drops ?? []).map((d) => ({ peso: d.peso, reps: d.reps, unidad: d.unidad ?? 'KG' })),
   }
 }
 
@@ -139,9 +140,9 @@ export function empezarSeries(): void {
 
 /**
  * RN-19: guarda la serie y arranca el descanso en un toque; en la última planeada pasa a evaluación.
- * RN-39: `pesoKg` siempre en kg; `unidad` es la unidad en que se registró.
+ * RN-39: `pesoKg` siempre en kg; `unidad` es la unidad en que se registró. RN-47: `drops` = bajadas del dropset.
  */
-export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad): void {
+export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = []): void {
   if (!estado?.actual) return
   const p = estado.plan.find((x) => x.ejercicioId === estado!.actual!.ejercicioId)
   if (!p) return
@@ -149,7 +150,7 @@ export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad): vo
   const numero = hechas.length + 1
   const serie: SerieDto = {
     id: uuid(), sesionId: estado.id, ejercicioId: p.ejercicioId, numero, peso: pesoKg, reps, descansoSeg: null,
-    adicional: numero > planeadas(p), unidad,
+    adicional: numero > planeadas(p), unidad, drops,
   }
   const ultimaPlaneadaOMas = numero >= planeadas(p)
   cambiar({
@@ -208,10 +209,10 @@ export function volverALista(): void {
   if (estado.actual.fase === 'previa') cambiar({ ...estado, actual: null })
 }
 
-/** RN-20 */
-export function editarSerie(id: string, pesoKg: number, reps: number, unidad: Unidad): void {
+/** RN-20 (y RN-47: también se corrigen, agregan o quitan bajadas del dropset). */
+export function editarSerie(id: string, pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = []): void {
   if (!estado) return
-  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad } : x))
+  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad, drops } : x))
   cambiar({ ...estado, series })
   const s = series.find((x) => x.id === id)
   if (s) enviarSerie(s, `Corregir serie ${s.numero}`)

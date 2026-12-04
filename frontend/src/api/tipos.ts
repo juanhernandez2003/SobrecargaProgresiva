@@ -6,6 +6,13 @@ export type Unidad = 'KG' | 'LB'
 /** RN-44: formato del ejercicio. En TIEMPO, `reps` (de series y rangos) guarda segundos. */
 export type Medida = 'REPS' | 'TIEMPO'
 
+/** RN-47: una bajada de un dropset. `peso` en kg. */
+export interface DropDto {
+  peso: number
+  reps: number
+  unidad?: Unidad | null
+}
+
 export interface SerieDto {
   id: string
   sesionId: string
@@ -18,6 +25,8 @@ export interface SerieDto {
   adicional: boolean
   /** null en datos antiguos = kg */
   unidad?: Unidad | null
+  /** RN-47: bajadas del dropset, en orden. Vacío o ausente en una serie normal. */
+  drops?: DropDto[] | null
 }
 
 export interface DiaCiclo {

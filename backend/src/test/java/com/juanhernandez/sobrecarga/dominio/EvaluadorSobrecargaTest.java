@@ -130,4 +130,18 @@ class EvaluadorSobrecargaTest {
         assertEquals(1200, e.volumenFaltante(), 1e-9);
         assertNull(e.repsNecesarias());
     }
+
+    @Test
+    void elDropsetSumaVolumenYRepsPeroNoPesoMaximo() {
+        // RN-48: 3x10 @ 40 = 1200; hoy igual + bajada de 30 x 6 en la última = 1380
+        List<SerieDato> hoy = new ArrayList<>(series(2, 40, 10));
+        hoy.add(new SerieDato(40, 10, List.of(new SerieDato(30, 6))));
+        Evaluacion e = EvaluadorSobrecarga.evaluar(series(3, 40, 10), hoy);
+        assertEquals(ResultadoSobrecarga.LOGRADA, e.resultado());
+        assertTrue(e.superoVolumen());
+        assertFalse(e.superoPeso());
+        assertEquals(1380, e.volumenHoy(), 1e-9);
+        assertEquals(36, e.repsHoy());
+        assertEquals(40, e.pesoMaxHoy(), 1e-9);
+    }
 }

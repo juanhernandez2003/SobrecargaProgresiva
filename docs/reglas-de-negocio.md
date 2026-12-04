@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-46 reglas en 11 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+49 reglas en 12 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -80,3 +80,9 @@
 - **RN-44** Cada ejercicio tiene un formato: Repeticiones (por defecto) o Tiempo, para plancha, cardio o cualquier ejercicio que se mida en segundos. El formato es del ejercicio en todo el catálogo, no solo de un día, y solo se puede cambiar mientras no tenga series registradas; si ya tiene historial, crea un ejercicio con otro nombre.
 - **RN-45** En formato Tiempo, el objetivo (mínimo y máximo) y cada serie se registran en segundos, de 1 s a 10 h. Se escriben como 45 (segundos), 1:30 o 1,30 (minutos y segundos), y se muestran como "45 s" o "1:30". Al registrar hay un cronómetro opcional que llena el campo al detenerlo. El peso es opcional; sin peso, la serie se muestra como "sin peso".
 - **RN-46** La regla de sobrecarga (RN-25 a RN-29) aplica igual, cambiando reps por segundos: sin peso se compara el tiempo total; con peso, el peso máximo o el volumen (peso × segundos). La serie adicional sugiere los segundos que faltan.
+
+## L. Dropsets
+
+- **RN-47** En una serie de un ejercicio por repeticiones, debajo de las reps está "+ Añadir dropset": agrega una bajada con su propio peso (con el deslizador kg | lb) y las reps que salieron, hecha justo después de la serie y sin descanso. Se pueden encadenar hasta 5 bajadas, y cada una debe llevar menos peso que la anterior (o que la serie, si es la primera); si no, la app lo marca y no deja guardar. Sin peso (peso corporal) no se ofrece. Las bajadas son parte de la serie: no cuentan como serie adicional, el descanso empieza después de la última bajada, y al tocar la serie se pueden corregir, agregar o quitar.
+- **RN-48** Las bajadas suman al volumen (peso × reps) y a las reps totales de la serie, pero no al peso máximo. La serie adicional del pop-up se calcula con el peso de la serie, no el de la bajada. En los textos van seguidas de la serie, en la misma unidad: "100 lb × 10 → 80 × 8 → 60 × 6". El resumen dice cuántas series llevaron dropset ("· 1 dropset") y la comparación serie a serie muestra el cambio en reps de dropset ("−14 drop").
+- **RN-49** Al añadir la bajada k de la serie n, el peso viene precargado con la bajada k de la serie n de la sesión anterior, y sus reps se muestran como guía. Si no existe (o no es menor que el peso previo), se sugiere un 20 % menos que el peso previo, redondeado hacia abajo al paso (2.5 kg o 5 lb): 100 lb → 80 lb, 40 kg → 30 kg.

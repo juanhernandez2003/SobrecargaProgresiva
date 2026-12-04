@@ -1,14 +1,22 @@
 package com.juanhernandez.sobrecarga.modelo;
 
 import com.juanhernandez.sobrecarga.dominio.Unidad;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /** Una serie registrada. El descanso es el que vino DESPUÉS de ella (RN-22). */
 @Entity
@@ -53,6 +61,12 @@ public class Serie {
     @Column(name = "registrada_en", nullable = false)
     private Instant registradaEn;
 
+    /** Bajadas del dropset, en orden (RN-47). Vacía en una serie normal. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "serie_drop", joinColumns = @JoinColumn(name = "serie_id"))
+    @OrderColumn(name = "orden")
+    private List<DropSerie> drops = new ArrayList<>();
+
     protected Serie() {
     }
 
@@ -63,7 +77,12 @@ public class Serie {
         this.registradaEn = registradaEn;
     }
 
-    public void actualizar(int numero, double peso, int reps, Integer descansoSeg, boolean adicional, Unidad unidad) {
+    public void actualizar(int numero, double peso, int reps, Integer descansoSeg, boolean adicional, Unidad unidad,
+                           List<DropSerie> drops) {
+        this.drops.clear();
+        if (drops != null) {
+            this.drops.addAll(drops);
+        }
         this.unidad = Unidad.oKg(unidad);
         this.numero = numero;
         this.peso = peso;
@@ -114,5 +133,9 @@ public class Serie {
 
     public Instant getRegistradaEn() {
         return registradaEn;
+    }
+
+    public List<DropSerie> getDrops() {
+        return Collections.unmodifiableList(drops);
     }
 }

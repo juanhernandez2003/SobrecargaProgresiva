@@ -15,6 +15,8 @@ function delta(valor: number, unidad: string) {
   )
 }
 
+const repsDrop = (s: SerieDto) => (s.drops ?? []).reduce((t, d) => t + d.reps, 0)
+
 /** Unidad de los totales: la de la vista, o la de la última serie de hoy si se ve "como se registró". */
 export function unidadTotales(hoy: SerieDto[], anterior: SerieDto[], vista: Vista): Unidad {
   const ref = hoy[hoy.length - 1] ?? anterior[anterior.length - 1]
@@ -60,6 +62,8 @@ export function Comparacion({
                     <>
                       {Math.abs(h.peso - a.peso) > 1e-6 && delta(desdeKg(h.peso - a.peso, u), ` ${etiquetaUnidad(u)}`)}{' '}
                       {delta(h.reps - a.reps, tiempo ? ' s' : '')}
+                      {/* RN-48: cambio en las reps del dropset, si alguna de las dos lo tuvo */}
+                      {(repsDrop(a) > 0 || repsDrop(h) > 0) && <> {delta(repsDrop(h) - repsDrop(a), ' drop')}</>}
                     </>
                   ) : (
                     '–'

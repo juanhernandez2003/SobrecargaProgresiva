@@ -566,3 +566,26 @@ button.fila-serie:active { opacity: 0.7; }
   padding: 6px 12px;
 }
 .boton-cronometro.corriendo { color: var(--fondo); background: var(--ambar); border-color: var(--ambar); }
+
+/* ---------- Dropset (RN-47) ---------- */
+.dropset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 2px 14px;
+  border-left: 3px solid var(--ambar);
+}
+.dropset-cabecera { display: flex; align-items: center; justify-content: space-between; }
+.dropset-titulo { font-size: 13px; font-weight: 700; color: var(--ambar); text-transform: uppercase; letter-spacing: 0.06em; }
+.dropset-quitar {
+  color: var(--tenue);
+  font-size: 14px;
+  min-height: 36px;
+  padding: 0 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.dropset-quitar:active { color: var(--rojo); }
+.error-campo { color: var(--rojo); font-size: 13px; margin-top: -4px; }
+.boton.boton-drop { border-style: dashed; color: var(--ambar); align-self: stretch; width: 100%; }

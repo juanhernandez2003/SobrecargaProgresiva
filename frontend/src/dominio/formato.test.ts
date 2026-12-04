@@ -58,4 +58,18 @@ describe('tiempo', () => {
     expect(resumenSeries([{ ...base, peso: 0, reps: 30 }, { ...base, peso: 0, reps: 60 }], 'original', 'TIEMPO'))
       .toBe('2 series · 30 s–1:00 · sin peso')
   })
+
+  it('muestra el dropset y sugiere el peso de la bajada (RN-47, RN-49)', async () => {
+    const { textoSerie, resumenSeries, pesoBajada, numPeso } = await import('./formato')
+    const cien = aKg(100, 'LB')
+    const serie = { peso: cien, reps: 10, unidad: 'LB' as const, drops: [{ peso: aKg(80, 'LB'), reps: 8, unidad: 'LB' as const }] }
+    expect(textoSerie(serie, 'original')).toBe('100 lb × 10 → 80 × 8')
+    expect(textoSerie(serie, 'KG')).toBe('45.4 kg × 10 → 36.3 × 8')
+    const base = { id: 'x', sesionId: 's', ejercicioId: 'e', numero: 1, descansoSeg: null, adicional: false }
+    expect(resumenSeries([{ ...base, ...serie }, { ...base, peso: cien, reps: 9, unidad: 'LB' }], 'original'))
+      .toBe('2 series · 9–10 reps · 100 lb · 1 dropset')
+    expect(numPeso(pesoBajada(cien, 'LB'), 'LB', true)).toBe('80')
+    expect(numPeso(pesoBajada(40, 'KG'), 'KG', true)).toBe('30')
+    expect(numPeso(pesoBajada(aKg(5, 'LB'), 'LB'), 'LB', true)).toBe('0')
+  })
 })

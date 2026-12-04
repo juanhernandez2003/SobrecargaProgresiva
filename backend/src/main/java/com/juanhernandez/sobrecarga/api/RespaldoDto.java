@@ -32,6 +32,11 @@ public record RespaldoDto(
     }
 
     public record SerieR(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
-                         Integer descansoSeg, boolean adicional, Instant registradaEn, Unidad unidad) {
+                         Integer descansoSeg, boolean adicional, Instant registradaEn, Unidad unidad,
+                         List<DropR> drops) {
+    }
+
+    /** RN-47. Respaldos antiguos no traen `drops`: se importan como series normales. */
+    public record DropR(double peso, int reps, Unidad unidad) {
     }
 }
