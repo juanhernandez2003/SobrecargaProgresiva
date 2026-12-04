@@ -12,5 +12,7 @@ public interface SerieRepositorio extends JpaRepository<Serie, String> {
 
     long countBySesionId(String sesionId);
 
+    boolean existsByEjercicioId(String ejercicioId);
+
     void deleteBySesionId(String sesionId);
 }

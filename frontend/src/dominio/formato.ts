@@ -1,4 +1,4 @@
-import type { AnteriorDto, SerieDto, Unidad } from '../api/tipos'
+import type { AnteriorDto, Medida, SerieDto, Unidad } from '../api/tipos'
 
 /** RN-12: '2026-11-27' → '27/11' */
 export function fechaCorta(iso: string): string {
@@ -59,12 +59,45 @@ export function numPeso(pesoKg: number, u: Unidad, exacto: boolean): string {
 
 export const textoPeso = (pesoKg: number, u: Unidad, exacto: boolean) => `${numPeso(pesoKg, u, exacto)} ${etiquetaUnidad(u)}`
 
-/** '45 lb × 10' o '12 reps' a peso corporal, en la unidad de la vista. */
-export function textoSerie(s: Pick<SerieDto, 'peso' | 'reps' | 'unidad'>, vista: Vista): string {
-  if (s.peso === 0) return `${s.reps} reps`
+// ---------- Tiempo (RN-44 a RN-46) ----------
+
+/** 45 → '45 s', 90 → '1:30', 3725 → '1:02:05' */
+export function duracion(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos))
+  if (s < 60) return `${s} s`
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`
+}
+
+/** Texto editable de una duración: '45' o '1:30' (sin la 's', para que se pueda escribir encima). */
+export function duracionEditable(segundos: number): string {
+  return segundos < 60 ? String(Math.round(segundos)) : duracion(segundos)
+}
+
+/** Acepta '90', '1:30', '1,30' o '1:02:05' (coma o punto valen como ':' por el teclado del iPhone). */
+export function leerDuracion(texto: string): number | null {
+  const t = texto.trim().replace(/s$/i, '').trim().replace(/[.,]/g, ':')
+  if (t === '') return null
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null
+  const partes = t.split(':').map(Number)
+  if (partes.slice(1).some((p) => p >= 60)) return null
+  return partes.reduce((total, p) => total * 60 + p, 0)
+}
+
+/** Cantidad de una serie según el formato: '10' reps o '1:30' de tiempo. */
+export function cantidad(valor: number, medida: Medida): string {
+  return medida === 'TIEMPO' ? duracion(valor) : String(valor)
+}
+
+/** '45 lb × 10', '12 reps' a peso corporal; por tiempo: '1:30' o '10 kg × 45 s'. En la unidad de la vista. */
+export function textoSerie(s: Pick<SerieDto, 'peso' | 'reps' | 'unidad'>, vista: Vista, medida: Medida = 'REPS'): string {
+  const tiempo = medida === 'TIEMPO'
+  if (s.peso === 0) return tiempo ? duracion(s.reps) : `${s.reps} reps`
   const original = unidadDe(s)
   const u = unidadVisible(vista, original)
-  return `${textoPeso(s.peso, u, u === original)} × ${s.reps}`
+  return `${textoPeso(s.peso, u, u === original)} × ${tiempo ? duracion(s.reps) : s.reps}`
 }
 
 /** Unidad en que se muestra un grupo de series: la de la vista, o la común si es 'original' (kg si se mezclan). */
@@ -78,8 +111,8 @@ function rango(min: string, max: string, unidad: string): string {
   return min === max ? `${min} ${unidad}` : `${min}–${max} ${unidad}`
 }
 
-/** RN-13: '3 series · 12–15 reps · 40 kg' */
-export function resumenSeries(series: SerieDto[], vista: Vista): string {
+/** RN-13: '3 series · 12–15 reps · 40 kg' (por tiempo: '3 series · 30 s–1:00 · peso corporal') */
+export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida = 'REPS'): string {
   if (series.length === 0) return '–'
   const reps = series.map((s) => s.reps)
   const pesos = series.map((s) => s.peso)
@@ -87,14 +120,25 @@ export function resumenSeries(series: SerieDto[], vista: Vista): string {
   const exacto = series.every((s) => unidadDe(s) === u)
   const pesoTxt =
     Math.max(...pesos) === 0
-      ? 'peso corporal'
+      ? medida === 'TIEMPO' ? 'sin peso' : 'peso corporal'
       : rango(numPeso(Math.min(...pesos), u, exacto), numPeso(Math.max(...pesos), u, exacto), etiquetaUnidad(u))
-  const repsTxt = rango(String(Math.min(...reps)), String(Math.max(...reps)), 'reps')
+  const repsTxt =
+    medida === 'TIEMPO'
+      ? Math.min(...reps) === Math.max(...reps)
+        ? duracion(reps[0])
+        : `${duracion(Math.min(...reps))}–${duracion(Math.max(...reps))}`
+      : rango(String(Math.min(...reps)), String(Math.max(...reps)), 'reps')
   return `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${repsTxt} · ${pesoTxt}`
 }
 
-export function resumenAnterior(anterior: AnteriorDto | null, vista: Vista): string {
-  return anterior ? `${fechaCorta(anterior.fecha)} · ${resumenSeries(anterior.series, vista)}` : '–'
+export function resumenAnterior(anterior: AnteriorDto | null, vista: Vista, medida: Medida = 'REPS'): string {
+  return anterior ? `${fechaCorta(anterior.fecha)} · ${resumenSeries(anterior.series, vista, medida)}` : '–'
+}
+
+/** Objetivo de un ejercicio: '8–12 reps' o '30 s–1:00'. */
+export function textoObjetivo(min: number, max: number, medida: Medida = 'REPS'): string {
+  if (medida === 'TIEMPO') return min === max ? duracion(min) : `${duracion(min)}–${duracion(max)}`
+  return min === max ? `${min} reps` : `${min}–${max} reps`
 }
 
 /** Color de un día de rutina según su nombre (Push, Pull, Legs…). */

@@ -1,5 +1,6 @@
 package com.juanhernandez.sobrecarga.api;
 
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,7 +18,7 @@ public record RespaldoDto(
 
     public static final int VERSION_ACTUAL = 1;
 
-    public record EjercicioR(String id, String nombre) {
+    public record EjercicioR(String id, String nombre, Medida medida) {
     }
 
     public record DiaR(String id, int orden, String nombre, boolean activo) {

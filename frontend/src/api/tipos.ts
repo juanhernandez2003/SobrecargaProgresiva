@@ -3,6 +3,9 @@
 /** RN-39: unidad en que se registró un peso. El peso viaja y se guarda siempre en kg. */
 export type Unidad = 'KG' | 'LB'
 
+/** RN-44: formato del ejercicio. En TIEMPO, `reps` (de series y rangos) guarda segundos. */
+export type Medida = 'REPS' | 'TIEMPO'
+
 export interface SerieDto {
   id: string
   sesionId: string
@@ -60,6 +63,7 @@ export interface PlanEjercicio {
   repsMax: number
   pesoBase: number
   unidad?: Unidad | null
+  medida?: Medida | null
   anterior: AnteriorDto | null
 }
 
@@ -89,6 +93,7 @@ export interface Evaluacion {
 export interface ResumenEjercicio {
   ejercicioId: string
   nombre: string
+  medida?: Medida | null
   hoy: SerieDto[]
   anterior: AnteriorDto | null
   evaluacion: Evaluacion
@@ -114,6 +119,7 @@ export interface EjercicioDiaDto {
   repsMax: number
   pesoBase: number
   unidad?: Unidad | null
+  medida?: Medida | null
 }
 
 export interface DiaDto {
@@ -140,4 +146,5 @@ export interface EjercicioDiaRequest {
   /** en kg */
   pesoBase: number
   unidad: Unidad
+  medida: Medida
 }

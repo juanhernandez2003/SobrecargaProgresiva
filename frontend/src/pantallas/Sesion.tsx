@@ -102,11 +102,11 @@ export function Sesion({
                   )}
                 </div>
                 <p className="ejercicio-detalle">
-                  <span className="tenue">Anterior</span> {resumenAnterior(p.anterior, vista)}
+                  <span className="tenue">Anterior</span> {resumenAnterior(p.anterior, vista, p.medida ?? 'REPS')}
                 </p>
                 {hoy.length > 0 && (
                   <p className="ejercicio-detalle">
-                    <span className="tenue">Hoy</span> {resumenSeries(hoy, vista)}
+                    <span className="tenue">Hoy</span> {resumenSeries(hoy, vista, p.medida ?? 'REPS')}
                   </p>
                 )}
               </button>
@@ -116,7 +116,7 @@ export function Sesion({
                     {abiertos.has(p.ejercicioId) ? 'Ocultar sobrecarga' : 'Ver sobrecarga'}
                   </button>
                   {abiertos.has(p.ejercicioId) && (
-                    <Comparacion anterior={p.anterior.series} hoy={hoy} evaluacion={evaluacion} vista={vista} />
+                    <Comparacion anterior={p.anterior.series} hoy={hoy} evaluacion={evaluacion} vista={vista} medida={p.medida ?? 'REPS'} />
                   )}
                 </>
               )}

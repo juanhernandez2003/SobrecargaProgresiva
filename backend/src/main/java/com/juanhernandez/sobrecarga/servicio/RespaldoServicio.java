@@ -48,7 +48,7 @@ public class RespaldoServicio {
         return new RespaldoDto(
                 RespaldoDto.VERSION_ACTUAL,
                 Instant.now(),
-                ejercicios.findAll().stream().map(e -> new EjercicioR(e.getId(), e.getNombre())).toList(),
+                ejercicios.findAll().stream().map(e -> new EjercicioR(e.getId(), e.getNombre(), e.getMedida())).toList(),
                 dias.findAll().stream().map(d -> new DiaR(d.getId(), d.getOrden(), d.getNombre(), d.isActivo()))
                         .toList(),
                 ejerciciosDia.findAll().stream().map(e -> new EjercicioDiaR(e.getId(), e.getDiaId(),
@@ -74,7 +74,7 @@ public class RespaldoServicio {
 
         ejercicios.saveAll(lista(respaldo.ejercicios()).stream()
                 .map(e -> new Ejercicio(e.id(), ReglasRegistro.limpiarNombre(e.nombre()),
-                        ReglasRegistro.normalizarNombre(e.nombre())))
+                        ReglasRegistro.normalizarNombre(e.nombre()), e.medida()))
                 .toList());
         dias.saveAll(lista(respaldo.dias()).stream()
                 .map(d -> new DiaRutina(d.id(), d.orden(), d.nombre(), d.activo()))

@@ -4,7 +4,9 @@ import com.juanhernandez.sobrecarga.api.SesionDtos.CrearSesionRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
 import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
+import com.juanhernandez.sobrecarga.modelo.Ejercicio;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
@@ -55,8 +57,13 @@ public class SesionServicio {
         if (!sesiones.existsById(req.sesionId())) {
             throw new NoEncontradoException("Sesión no encontrada");
         }
-        if (!ejercicios.existsById(req.ejercicioId())) {
-            throw new NoEncontradoException("Ejercicio no encontrado");
+        Ejercicio ejercicio = ejercicios.findById(req.ejercicioId())
+                .orElseThrow(() -> new NoEncontradoException("Ejercicio no encontrado"));
+        // RN-18 / RN-45: hasta 200 reps, o hasta 10 h (36000 s) si el ejercicio es por tiempo
+        Medida medida = ejercicio.getMedida();
+        if (req.reps() > medida.maxRegistro()) {
+            throw new SolicitudInvalidaException("Máximo " + medida.maxRegistro()
+                    + (medida == Medida.TIEMPO ? " segundos" : " reps") + " por serie");
         }
         Serie serie = series.findById(id)
                 .orElseGet(() -> new Serie(id, req.sesionId(), req.ejercicioId(), Instant.now()));

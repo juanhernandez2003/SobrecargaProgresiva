@@ -20,8 +20,8 @@ export function ResumenSesionVista({ resumen }: { resumen: ResumenSesion }) {
             <h3>{e.nombre}</h3>
             <Insignia resultado={e.evaluacion.resultado} />
           </div>
-          <p className="tenue">{resumenSeries(e.hoy, vista)}</p>
-          <Comparacion anterior={e.anterior?.series ?? []} hoy={e.hoy} evaluacion={e.evaluacion} vista={vista} />
+          <p className="tenue">{resumenSeries(e.hoy, vista, e.medida ?? 'REPS')}</p>
+          <Comparacion anterior={e.anterior?.series ?? []} hoy={e.hoy} evaluacion={e.evaluacion} vista={vista} medida={e.medida ?? 'REPS'} />
         </article>
       ))}
     </div>

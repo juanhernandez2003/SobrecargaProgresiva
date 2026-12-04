@@ -13,6 +13,7 @@ import com.juanhernandez.sobrecarga.api.SesionDtos.SesionActivaDto;
 import com.juanhernandez.sobrecarga.dominio.CicloRutina;
 import com.juanhernandez.sobrecarga.dominio.CicloRutina.DiaOrden;
 import com.juanhernandez.sobrecarga.dominio.EvaluadorSobrecarga;
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.SerieDato;
 import com.juanhernandez.sobrecarga.modelo.DiaRutina;
 import com.juanhernandez.sobrecarga.modelo.Ejercicio;
@@ -100,10 +101,10 @@ public class ConsultaServicio {
 
     /** RN-12 a RN-14: para cada día activo, sus ejercicios con la sesión anterior de cada uno. */
     public List<PlanDiaDto> planes() {
-        Map<String, String> nombres = nombresEjercicios();
+        Map<String, Ejercicio> catalogo = catalogo();
         return dias.findByActivoTrueOrderByOrdenAsc().stream()
                 .map(dia -> new PlanDiaDto(dia.getId(), ejerciciosDia.findByDiaIdOrderByOrdenAsc(dia.getId()).stream()
-                        .map(e -> plan(e, nombres))
+                        .map(e -> plan(e, catalogo))
                         .toList()))
                 .toList();
     }
@@ -112,7 +113,7 @@ public class ConsultaServicio {
     public ResumenSesionDto resumen(String sesionId) {
         Sesion sesion = sesiones.findById(sesionId)
                 .orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
-        Map<String, String> nombres = nombresEjercicios();
+        Map<String, Ejercicio> catalogo = catalogo();
         String diaNombre = dias.findById(sesion.getDiaRutinaId()).map(DiaRutina::getNombre).orElse("?");
 
         // Agrupa las series de hoy por ejercicio, en el orden configurado del día (los demás al final).
@@ -128,7 +129,9 @@ public class ConsultaServicio {
                 .map(en -> {
                     AnteriorDto anterior = anterior(sesion.getDiaRutinaId(), en.getKey(), sesion.getIniciadaEn());
                     List<SerieDto> hoy = en.getValue().stream().map(SerieDto::de).toList();
-                    return new ResumenEjercicioDto(en.getKey(), nombres.getOrDefault(en.getKey(), "?"), hoy, anterior,
+                    Ejercicio ej = catalogo.get(en.getKey());
+                    return new ResumenEjercicioDto(en.getKey(), ej == null ? "?" : ej.getNombre(),
+                            ej == null ? Medida.REPS : ej.getMedida(), hoy, anterior,
                             EvaluadorSobrecarga.evaluar(datos(anterior == null ? List.of() : anterior.series()),
                                     datos(hoy)));
                 })
@@ -140,9 +143,11 @@ public class ConsultaServicio {
 
     // ---------------------------------------------------------------------------------------------
 
-    private PlanEjercicioDto plan(EjercicioDia e, Map<String, String> nombres) {
-        return new PlanEjercicioDto(e.getEjercicioId(), nombres.getOrDefault(e.getEjercicioId(), "?"), e.getOrden(),
+    private PlanEjercicioDto plan(EjercicioDia e, Map<String, Ejercicio> catalogo) {
+        Ejercicio ej = catalogo.get(e.getEjercicioId());
+        return new PlanEjercicioDto(e.getEjercicioId(), ej == null ? "?" : ej.getNombre(), e.getOrden(),
                 e.getSeriesObjetivo(), e.getRepsMin(), e.getRepsMax(), e.getPesoBase(), e.getUnidad(),
+                ej == null ? Medida.REPS : ej.getMedida(),
                 anterior(e.getDiaId(), e.getEjercicioId(), SIN_LIMITE));
     }
 
@@ -156,8 +161,8 @@ public class ConsultaServicio {
                 .orElse(null);
     }
 
-    private Map<String, String> nombresEjercicios() {
-        return ejercicios.findAll().stream().collect(Collectors.toMap(Ejercicio::getId, Ejercicio::getNombre));
+    private Map<String, Ejercicio> catalogo() {
+        return ejercicios.findAll().stream().collect(Collectors.toMap(Ejercicio::getId, x -> x));
     }
 
     private static List<SerieDato> datos(List<SerieDto> lista) {

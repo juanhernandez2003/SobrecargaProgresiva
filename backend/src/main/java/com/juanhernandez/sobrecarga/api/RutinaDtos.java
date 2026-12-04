@@ -1,5 +1,6 @@
 package com.juanhernandez.sobrecarga.api;
 
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -17,7 +18,7 @@ public final class RutinaDtos {
     }
 
     public record EjercicioDiaDto(String id, String ejercicioId, String nombre, int orden, int seriesObjetivo,
-                                  int repsMin, int repsMax, double pesoBase, Unidad unidad) {
+                                  int repsMin, int repsMax, double pesoBase, Unidad unidad, Medida medida) {
     }
 
     public record DiaDto(String id, int posicion, String nombre, List<EjercicioDiaDto> ejercicios) {
@@ -32,14 +33,18 @@ public final class RutinaDtos {
     public record NombreDiaRequest(@NotBlank @Size(max = 40) String nombre) {
     }
 
-    /** RN-02: series 1–10, reps 1–100 (mín ≤ máx), peso base 0–1000 kg, unidad preferida (null = kg). */
+    /**
+     * RN-02: series 1–10, rango mín ≤ máx, peso base 0–1000 kg, unidad preferida (null = kg).
+     * RN-44/45: con medida TIEMPO el rango va en segundos (hasta 10 h); con REPS hasta 100 (lo valida el servicio).
+     */
     public record EjercicioDiaRequest(
             @NotBlank @Size(max = 60) String nombre,
             @Min(1) @Max(10) int seriesObjetivo,
-            @Min(1) @Max(100) int repsMin,
-            @Min(1) @Max(100) int repsMax,
+            @Min(1) @Max(36000) int repsMin,
+            @Min(1) @Max(36000) int repsMax,
             @DecimalMin("0") @DecimalMax("1000") double pesoBase,
-            Unidad unidad) {
+            Unidad unidad,
+            Medida medida) {
     }
 
     public record OrdenRequest(@NotNull List<String> ids) {

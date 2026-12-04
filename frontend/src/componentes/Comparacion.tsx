@@ -1,5 +1,7 @@
-import type { Evaluacion, SerieDto, Unidad } from '../api/tipos'
-import { desdeKg, etiquetaUnidad, num, numPeso, textoSerie, unidadDe, unidadVisible, type Vista } from '../dominio/formato'
+import type { Evaluacion, Medida, SerieDto, Unidad } from '../api/tipos'
+import {
+  desdeKg, duracion, etiquetaUnidad, num, numPeso, textoSerie, unidadDe, unidadVisible, type Vista,
+} from '../dominio/formato'
 
 function delta(valor: number, unidad: string) {
   if (Math.abs(valor) < 0.05) return <span className="delta igual">=</span>
@@ -19,15 +21,17 @@ export function unidadTotales(hoy: SerieDto[], anterior: SerieDto[], vista: Vist
   return unidadVisible(vista, ref ? unidadDe(ref) : 'KG')
 }
 
-/** RN-32: comparación serie a serie y totales, en la unidad de la vista (RN-41). */
+/** RN-32: comparación serie a serie y totales, en la unidad de la vista (RN-41); por tiempo en segundos (RN-46). */
 export function Comparacion({
-  anterior, hoy, evaluacion, vista,
+  anterior, hoy, evaluacion, vista, medida = 'REPS',
 }: {
   anterior: SerieDto[]
   hoy: SerieDto[]
   evaluacion: Evaluacion
   vista: Vista
+  medida?: Medida
 }) {
+  const tiempo = medida === 'TIEMPO'
   const filas = Math.max(anterior.length, hoy.length)
   const ut = unidadTotales(hoy, anterior, vista)
   return (
@@ -49,13 +53,13 @@ export function Comparacion({
             return (
               <tr key={i}>
                 <td>S{i + 1}</td>
-                <td>{a ? textoSerie(a, vista) : '–'}</td>
-                <td>{h ? textoSerie(h, vista) : '–'}</td>
+                <td>{a ? textoSerie(a, vista, medida) : '–'}</td>
+                <td>{h ? textoSerie(h, vista, medida) : '–'}</td>
                 <td>
                   {a && h ? (
                     <>
                       {Math.abs(h.peso - a.peso) > 1e-6 && delta(desdeKg(h.peso - a.peso, u), ` ${etiquetaUnidad(u)}`)}{' '}
-                      {delta(h.reps - a.reps, '')}
+                      {delta(h.reps - a.reps, tiempo ? ' s' : '')}
                     </>
                   ) : (
                     '–'
@@ -69,16 +73,19 @@ export function Comparacion({
       <div className="comparacion-totales">
         {evaluacion.comparaPorReps ? (
           <span>
-            Reps totales: {evaluacion.repsAnterior} → <b>{evaluacion.repsHoy}</b>
+            {tiempo ? 'Tiempo total' : 'Reps totales'}: {tiempo ? duracion(evaluacion.repsAnterior) : evaluacion.repsAnterior} →{' '}
+            <b>{tiempo ? duracion(evaluacion.repsHoy) : evaluacion.repsHoy}</b>
           </span>
         ) : (
           <span>
-            Volumen: {numPeso(evaluacion.volumenAnterior, ut, false)} → <b>{numPeso(evaluacion.volumenHoy, ut, false)} {etiquetaUnidad(ut)}</b>
+            Volumen: {numPeso(evaluacion.volumenAnterior, ut, false)} → <b>{numPeso(evaluacion.volumenHoy, ut, false)} {etiquetaUnidad(ut)}{tiempo ? '·s' : ''}</b>
           </span>
         )}
-        <span>
-          Peso máx.: {numPeso(evaluacion.pesoMaxAnterior, ut, false)} → <b>{numPeso(evaluacion.pesoMaxHoy, ut, false)} {etiquetaUnidad(ut)}</b>
-        </span>
+        {(evaluacion.pesoMaxAnterior > 0 || evaluacion.pesoMaxHoy > 0) && (
+          <span>
+            Peso máx.: {numPeso(evaluacion.pesoMaxAnterior, ut, false)} → <b>{numPeso(evaluacion.pesoMaxHoy, ut, false)} {etiquetaUnidad(ut)}</b>
+          </span>
+        )}
       </div>
     </div>
   )

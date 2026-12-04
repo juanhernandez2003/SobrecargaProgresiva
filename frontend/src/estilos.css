@@ -530,3 +530,39 @@ button.fila-serie:active { opacity: 0.7; }
   padding: 4px 28px 4px 12px;
   min-height: 34px;
 }
+
+/* ---------- Formato del ejercicio (RN-44) y cronómetro (RN-45) ---------- */
+.segmento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 42px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borde);
+}
+.segmento-pulgar {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+  border-radius: 9px;
+  background: var(--acento);
+  transition: transform 220ms var(--sale);
+}
+.segmento[data-valor='TIEMPO'] .segmento-pulgar { transform: translateX(100%); }
+.segmento button { position: relative; z-index: 1; font-size: 15px; font-weight: 700; color: var(--tenue); transition: color 220ms; }
+.segmento button.activa { color: var(--acento-texto); }
+
+.boton-cronometro {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--acento);
+  background: var(--superficie-2);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+.boton-cronometro.corriendo { color: var(--fondo); background: var(--ambar); border-color: var(--ambar); }

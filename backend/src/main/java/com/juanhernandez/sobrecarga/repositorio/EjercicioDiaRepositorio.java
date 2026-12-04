@@ -12,6 +12,8 @@ public interface EjercicioDiaRepositorio extends JpaRepository<EjercicioDia, Str
 
     boolean existsByDiaIdAndEjercicioId(String diaId, String ejercicioId);
 
+    java.util.Optional<EjercicioDia> findByDiaIdAndEjercicioId(String diaId, String ejercicioId);
+
     void deleteByDiaId(String diaId);
 
     @Query("select coalesce(max(e.orden), 0) from EjercicioDia e where e.diaId = :diaId")

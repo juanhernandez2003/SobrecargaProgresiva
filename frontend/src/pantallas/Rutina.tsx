@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/cliente'
-import type { DiaDto, EjercicioCatalogo, EjercicioDiaDto, EjercicioDiaRequest, RutinaDto } from '../api/tipos'
+import type { DiaDto, EjercicioCatalogo, EjercicioDiaDto, EjercicioDiaRequest, Medida, RutinaDto } from '../api/tipos'
 import { avisar } from '../componentes/Aviso'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
-import { colorDia, leerNumero, textoPeso } from '../dominio/formato'
+import { colorDia, duracionEditable, leerDuracion, leerNumero, textoObjetivo, textoPeso } from '../dominio/formato'
 import { guardarRutina, rutinaCacheada } from '../estado/datos'
 
 type Formulario =
@@ -64,7 +64,7 @@ export function Rutina({ onVolver }: { onVolver: () => void }) {
         </button>
         <div className="barra-centro">
           <h1 className="barra-titulo">Rutina</h1>
-          <p className="barra-sub">El ciclo se repite en este orden</p>
+          <p className="barra-sub">Días con igual nombre van juntos</p>
         </div>
         <span className="barra-hueco" />
       </header>
@@ -106,7 +106,7 @@ export function Rutina({ onVolver }: { onVolver: () => void }) {
                 <button type="button" className="fila-config-texto" onClick={() => setFormulario({ tipo: 'ejercicio', diaId: dia.id, ejercicio: e })}>
                   <span>{e.nombre}</span>
                   <span className="tenue pequeno">
-                    {e.seriesObjetivo} × {e.repsMin}–{e.repsMax}
+                    {e.seriesObjetivo} × {textoObjetivo(e.repsMin, e.repsMax, e.medida ?? 'REPS')}
                     {e.pesoBase > 0 ? ` · ${textoPeso(e.pesoBase, e.unidad ?? 'KG', true)}` : ` · ${(e.unidad ?? 'KG') === 'LB' ? 'lb' : 'kg'}`}
                   </span>
                 </button>
@@ -230,30 +230,47 @@ function FormEjercicio({
   onGuardar: (req: EjercicioDiaRequest) => void
   onQuitar?: () => void
 }) {
+  const medidaInicial: Medida = inicial?.medida ?? 'REPS'
+  const editable = (n: number | undefined, def: string) =>
+    n === undefined ? def : medidaInicial === 'TIEMPO' ? duracionEditable(n) : String(n)
   const [nombre, setNombre] = useState(inicial?.nombre ?? '')
   const [series, setSeries] = useState(String(inicial?.seriesObjetivo ?? 3))
-  const [repsMin, setRepsMin] = useState(String(inicial?.repsMin ?? 8))
-  const [repsMax, setRepsMax] = useState(String(inicial?.repsMax ?? 12))
+  // RN-44: formato del ejercicio
+  const [medida, setMedida] = useState<Medida>(medidaInicial)
+  const [repsMin, setRepsMin] = useState(editable(inicial?.repsMin, '8'))
+  const [repsMax, setRepsMax] = useState(editable(inicial?.repsMax, '12'))
   // RN-02: unidad preferida del ejercicio; libras por defecto, que es como vienen los implementos del gym
   const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(inicial?.pesoBase ?? 0, inicial?.unidad ?? 'LB'))
 
+  const tiempo = medida === 'TIEMPO'
+  const leer = tiempo ? leerDuracion : leerNumero
   const s = leerNumero(series)
-  const rmin = leerNumero(repsMin)
-  const rmax = leerNumero(repsMax)
+  const rmin = leer(repsMin)
+  const rmax = leer(repsMax)
   const p = pesoEnKg(peso)
-  // RN-02
+  const maxObjetivo = tiempo ? 36_000 : 100
+  // RN-02 y RN-45
   const error =
     !nombre.trim() ? 'Escribe un nombre'
       : s === null || !Number.isInteger(s) || s < 1 || s > 10 ? 'Series entre 1 y 10'
-        : rmin === null || rmax === null || !Number.isInteger(rmin) || !Number.isInteger(rmax) || rmin < 1 || rmax > 100 ? 'Reps entre 1 y 100'
-          : rmin > rmax ? 'El mínimo de reps no puede superar al máximo'
+        : rmin === null || rmax === null || !Number.isInteger(rmin) || !Number.isInteger(rmax) || rmin < 1 || rmax > maxObjetivo
+          ? (tiempo ? 'Tiempo entre 1 s y 10 h (escribe 45 o 1:30)' : 'Reps entre 1 y 100')
+          : rmin > rmax ? (tiempo ? 'El tiempo mínimo no puede superar al máximo' : 'El mínimo de reps no puede superar al máximo')
             : p === null ? 'Peso base entre 0 y 1000 kg (2204 lb)'
               : null
+
+  function cambiarMedida(m: Medida) {
+    if (m === medida) return
+    setMedida(m)
+    // Valores de partida razonables para cada formato
+    setRepsMin(m === 'TIEMPO' ? '30' : '8')
+    setRepsMax(m === 'TIEMPO' ? '1:00' : '12')
+  }
 
   return (
     <form className="formulario" onSubmit={(e) => {
       e.preventDefault()
-      if (!error) onGuardar({ nombre: nombre.trim(), seriesObjetivo: s!, repsMin: rmin!, repsMax: rmax!, pesoBase: p!, unidad: peso.unidad })
+      if (!error) onGuardar({ nombre: nombre.trim(), seriesObjetivo: s!, repsMin: rmin!, repsMax: rmax!, pesoBase: p!, unidad: peso.unidad, medida })
     }}>
       <label className="campo">
         <span>Ejercicio</span>
@@ -264,23 +281,47 @@ function FormEjercicio({
           ))}
         </datalist>
       </label>
-      {inicial && <p className="tenue pequeno">Cambiar el nombre lo renombra en todos los días y en el historial.</p>}
+      {inicial && <p className="tenue pequeno">Cambiar el nombre o el formato lo cambia en todos los días y en el historial.</p>}
+
+      <div className="campo">
+        <span>Formato</span>
+        <div className="segmento" role="radiogroup" aria-label="Formato del ejercicio" data-valor={medida}>
+          <span className="segmento-pulgar" aria-hidden />
+          <button type="button" role="radio" aria-checked={!tiempo} className={!tiempo ? 'activa' : ''} onClick={() => cambiarMedida('REPS')}>
+            Repeticiones
+          </button>
+          <button type="button" role="radio" aria-checked={tiempo} className={tiempo ? 'activa' : ''} onClick={() => cambiarMedida('TIEMPO')}>
+            Tiempo
+          </button>
+        </div>
+      </div>
+
       <div className="campos-fila">
         <label className="campo">
           <span>Series</span>
           <input value={series} onChange={(e) => setSeries(e.target.value)} inputMode="numeric" />
         </label>
         <label className="campo">
-          <span>Reps mín.</span>
-          <input value={repsMin} onChange={(e) => setRepsMin(e.target.value)} inputMode="numeric" />
+          <span>{tiempo ? 'Tiempo mín.' : 'Reps mín.'}</span>
+          <input value={repsMin} onChange={(e) => setRepsMin(e.target.value)} inputMode={tiempo ? 'decimal' : 'numeric'} placeholder={tiempo ? '0:30' : ''} />
         </label>
         <label className="campo">
-          <span>Reps máx.</span>
-          <input value={repsMax} onChange={(e) => setRepsMax(e.target.value)} inputMode="numeric" />
+          <span>{tiempo ? 'Tiempo máx.' : 'Reps máx.'}</span>
+          <input value={repsMax} onChange={(e) => setRepsMax(e.target.value)} inputMode={tiempo ? 'decimal' : 'numeric'} placeholder={tiempo ? '1:00' : ''} />
         </label>
       </div>
+      {tiempo && (
+        <p className="tenue pequeno">
+          Escribe segundos (45) o minutos con coma o dos puntos (1,30 o 1:30). Sirve para plancha, cardio o cualquier
+          ejercicio que se mida por tiempo.
+        </p>
+      )}
       <CampoPeso valor={peso} onCambio={setPeso} etiqueta="Peso base" />
-      <p className="tenue pequeno">Con el que empiezas la primera vez (0 = peso corporal). La unidad elegida es la que el ejercicio propone al registrar.</p>
+      <p className="tenue pequeno">
+        Con el que empiezas la primera vez (0 = {tiempo ? 'sin peso' : 'peso corporal'}). La unidad elegida es la que el
+        ejercicio propone al registrar.
+      </p>
+      <p className="tenue pequeno">Estos cambios también se aplican a los días que tengan el mismo nombre.</p>
       {error && nombre && <p className="error-texto">{error}</p>}
       <button type="submit" className="boton grande" disabled={!!error || ocupado}>
         Guardar

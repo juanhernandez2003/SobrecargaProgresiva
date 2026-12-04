@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-42 reglas en 9 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+46 reglas en 11 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -70,3 +70,13 @@
 - **RN-40** Al registrar, debajo del campo se ve la equivalencia en la otra unidad ("≈ 43.1 kg"). Mover el deslizador convierte el número escrito (95 lb → 43.1 kg) y volver a la unidad original lo devuelve exacto (95 lb), sin errores de redondeo. Cada serie guarda su propia unidad, así que se puede cambiar de una serie a otra.
 - **RN-41** Un desplegable ("Como se registró", "En kg", "En lb") decide cómo se ven todos los pesos: sesión anterior, referencia, series de hoy, listado, comparación, pop-up y resumen del calendario. La elección se recuerda y aplica en toda la app. En su unidad original el peso se muestra exacto; convertido, con un decimal. Si un grupo de series mezcla unidades y se ve "como se registró", el resumen va en kg.
 - **RN-42** La regla de sobrecarga (RN-25 a RN-29) compara siempre en kg, así que cambiar de unidad entre sesiones no altera el resultado: 45 lb (20.4 kg) supera a 20 kg. Los valores del pop-up (volumen, faltante y peso de la serie adicional) se muestran en la unidad elegida.
+
+## J. Días con el mismo nombre
+
+- **RN-43** Los días activos con el mismo nombre normalizado (por ejemplo, Día 1 "Push" y Día 4 "Push") son gemelos y se mantienen idénticos: agregar, quitar, reordenar o cambiar la configuración de un ejercicio (nombre, series, rango de reps o tiempo, peso base, formato) en uno se aplica a todos. El historial sigue siendo de cada día (RN-12). Para que dos días sean distintos, ponles nombres distintos ("Push A" y "Push B").
+
+## K. Ejercicios por tiempo
+
+- **RN-44** Cada ejercicio tiene un formato: Repeticiones (por defecto) o Tiempo, para plancha, cardio o cualquier ejercicio que se mida en segundos. El formato es del ejercicio en todo el catálogo, no solo de un día, y solo se puede cambiar mientras no tenga series registradas; si ya tiene historial, crea un ejercicio con otro nombre.
+- **RN-45** En formato Tiempo, el objetivo (mínimo y máximo) y cada serie se registran en segundos, de 1 s a 10 h. Se escriben como 45 (segundos), 1:30 o 1,30 (minutos y segundos), y se muestran como "45 s" o "1:30". Al registrar hay un cronómetro opcional que llena el campo al detenerlo. El peso es opcional; sin peso, la serie se muestra como "sin peso".
+- **RN-46** La regla de sobrecarga (RN-25 a RN-29) aplica igual, cambiando reps por segundos: sin peso se compara el tiempo total; con peso, el peso máximo o el volumen (peso × segundos). La serie adicional sugiere los segundos que faltan.

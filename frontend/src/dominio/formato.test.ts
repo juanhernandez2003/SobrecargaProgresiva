@@ -34,3 +34,28 @@ describe('unidades', () => {
     expect(resumenSeries(mezcla, 'original')).toBe('2 series · 8–10 reps · 9.1–10 kg')
   })
 })
+
+describe('tiempo', () => {
+  it('lee segundos, m:ss y coma', async () => {
+    const { leerDuracion } = await import('./formato')
+    expect(leerDuracion('45')).toBe(45)
+    expect(leerDuracion('1:30')).toBe(90)
+    expect(leerDuracion('1,30')).toBe(90)
+    expect(leerDuracion('20:00')).toBe(1200)
+    expect(leerDuracion('1:02:05')).toBe(3725)
+    expect(leerDuracion('1:75')).toBeNull()
+    expect(leerDuracion('abc')).toBeNull()
+  })
+
+  it('muestra duraciones', async () => {
+    const { duracion, textoSerie, resumenSeries } = await import('./formato')
+    expect(duracion(45)).toBe('45 s')
+    expect(duracion(90)).toBe('1:30')
+    expect(duracion(3725)).toBe('1:02:05')
+    expect(textoSerie({ peso: 0, reps: 60, unidad: 'KG' }, 'original', 'TIEMPO')).toBe('1:00')
+    expect(textoSerie({ peso: 10, reps: 45, unidad: 'KG' }, 'original', 'TIEMPO')).toBe('10 kg × 45 s')
+    const base = { id: 'x', sesionId: 's', ejercicioId: 'e', numero: 1, descansoSeg: null, adicional: false, unidad: 'KG' as const }
+    expect(resumenSeries([{ ...base, peso: 0, reps: 30 }, { ...base, peso: 0, reps: 60 }], 'original', 'TIEMPO'))
+      .toBe('2 series · 30 s–1:00 · sin peso')
+  })
+})

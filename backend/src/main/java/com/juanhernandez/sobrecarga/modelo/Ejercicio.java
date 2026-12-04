@@ -1,7 +1,10 @@
 package com.juanhernandez.sobrecarga.modelo;
 
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -20,13 +23,19 @@ public class Ejercicio {
     @Column(name = "nombre_normalizado", nullable = false, unique = true, length = 60)
     private String nombreNormalizado;
 
+    /** RN-44: formato del ejercicio. Null en filas antiguas = repeticiones. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 6)
+    private Medida medida;
+
     protected Ejercicio() {
     }
 
-    public Ejercicio(String id, String nombre, String nombreNormalizado) {
+    public Ejercicio(String id, String nombre, String nombreNormalizado, Medida medida) {
         this.id = id;
         this.nombre = nombre;
         this.nombreNormalizado = nombreNormalizado;
+        this.medida = Medida.oReps(medida);
     }
 
     public String getId() {
@@ -39,6 +48,14 @@ public class Ejercicio {
 
     public String getNombreNormalizado() {
         return nombreNormalizado;
+    }
+
+    public Medida getMedida() {
+        return Medida.oReps(medida);
+    }
+
+    public void cambiarMedida(Medida medida) {
+        this.medida = Medida.oReps(medida);
     }
 
     public void renombrar(String nombre, String nombreNormalizado) {

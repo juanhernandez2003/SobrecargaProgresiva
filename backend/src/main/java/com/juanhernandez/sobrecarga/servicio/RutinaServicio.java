@@ -6,6 +6,7 @@ import com.juanhernandez.sobrecarga.api.RutinaDtos.EjercicioDiaRequest;
 import com.juanhernandez.sobrecarga.api.RutinaDtos.EjercicioDto;
 import com.juanhernandez.sobrecarga.api.RutinaDtos.EliminarDiaResponse;
 import com.juanhernandez.sobrecarga.api.RutinaDtos.RutinaDto;
+import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
 import com.juanhernandez.sobrecarga.modelo.DiaRutina;
@@ -14,8 +15,10 @@ import com.juanhernandez.sobrecarga.modelo.EjercicioDia;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioDiaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +28,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Configuración de la rutina: días, ejercicios por día y plantilla (RN-01 a RN-06). */
+/** Configuración de la rutina: días, ejercicios por día y plantilla (RN-01 a RN-06, RN-43, RN-44). */
 @Service
 @Transactional
 public class RutinaServicio {
@@ -34,27 +37,32 @@ public class RutinaServicio {
     private final EjercicioDiaRepositorio ejerciciosDia;
     private final EjercicioRepositorio ejercicios;
     private final SesionRepositorio sesiones;
+    private final SerieRepositorio series;
 
     public RutinaServicio(DiaRutinaRepositorio dias, EjercicioDiaRepositorio ejerciciosDia,
-                          EjercicioRepositorio ejercicios, SesionRepositorio sesiones) {
+                          EjercicioRepositorio ejercicios, SesionRepositorio sesiones, SerieRepositorio series) {
         this.dias = dias;
         this.ejerciciosDia = ejerciciosDia;
         this.ejercicios = ejercicios;
         this.sesiones = sesiones;
+        this.series = series;
     }
 
     @Transactional(readOnly = true)
     public RutinaDto obtener() {
         List<DiaRutina> activos = dias.findByActivoTrueOrderByOrdenAsc();
-        Map<String, String> nombres = ejercicios.findAll().stream()
-                .collect(Collectors.toMap(Ejercicio::getId, Ejercicio::getNombre));
+        Map<String, Ejercicio> catalogo = ejercicios.findAll().stream()
+                .collect(Collectors.toMap(Ejercicio::getId, Function.identity()));
         List<DiaDto> resultado = new ArrayList<>();
         for (int i = 0; i < activos.size(); i++) {
             DiaRutina dia = activos.get(i);
             List<EjercicioDiaDto> lista = ejerciciosDia.findByDiaIdOrderByOrdenAsc(dia.getId()).stream()
-                    .map(e -> new EjercicioDiaDto(e.getId(), e.getEjercicioId(),
-                            nombres.getOrDefault(e.getEjercicioId(), "?"), e.getOrden(), e.getSeriesObjetivo(),
-                            e.getRepsMin(), e.getRepsMax(), e.getPesoBase(), e.getUnidad()))
+                    .map(e -> {
+                        Ejercicio ej = catalogo.get(e.getEjercicioId());
+                        return new EjercicioDiaDto(e.getId(), e.getEjercicioId(), ej == null ? "?" : ej.getNombre(),
+                                e.getOrden(), e.getSeriesObjetivo(), e.getRepsMin(), e.getRepsMax(), e.getPesoBase(),
+                                e.getUnidad(), ej == null ? Medida.REPS : ej.getMedida());
+                    })
                     .toList();
             resultado.add(new DiaDto(dia.getId(), i + 1, dia.getNombre(), lista));
         }
@@ -101,29 +109,42 @@ public class RutinaServicio {
         return obtener();
     }
 
+    /** RN-02 y RN-43: agrega el ejercicio al día y a los días con el mismo nombre que aún no lo tengan. */
     public RutinaDto agregarEjercicio(String diaId, EjercicioDiaRequest req) {
-        buscarDia(diaId);
-        validarRango(req);
-        Ejercicio ejercicio = obtenerOCrearEjercicio(req.nombre());
+        DiaRutina dia = buscarDia(diaId);
+        Medida medida = Medida.oReps(req.medida());
+        validarRango(req, medida);
+        Ejercicio ejercicio = obtenerOCrearEjercicio(req.nombre(), medida);
         if (ejerciciosDia.existsByDiaIdAndEjercicioId(diaId, ejercicio.getId())) {
             throw new ConflictoException("\"" + ejercicio.getNombre() + "\" ya está en este día");
         }
-        ejerciciosDia.save(new EjercicioDia(UUID.randomUUID().toString(), diaId, ejercicio.getId(),
-                ejerciciosDia.maxOrden(diaId) + 1, req.seriesObjetivo(), req.repsMin(), req.repsMax(),
-                req.pesoBase(), req.unidad()));
+        aplicarMedida(ejercicio, medida);
+        for (DiaRutina d : gemelos(dia)) {
+            if (!ejerciciosDia.existsByDiaIdAndEjercicioId(d.getId(), ejercicio.getId())) {
+                ejerciciosDia.save(new EjercicioDia(UUID.randomUUID().toString(), d.getId(), ejercicio.getId(),
+                        ejerciciosDia.maxOrden(d.getId()) + 1, req.seriesObjetivo(), req.repsMin(), req.repsMax(),
+                        req.pesoBase(), req.unidad()));
+            }
+        }
         return obtener();
     }
 
-    /** RN-02 y RN-04: actualiza la configuración; un nombre distinto renombra el ejercicio en todas partes. */
+    /**
+     * RN-02, RN-04, RN-43 y RN-44: actualiza la configuración en el día y en los días con el mismo nombre;
+     * un nombre o formato distinto cambia el ejercicio en todas partes.
+     */
     public RutinaDto actualizarEjercicio(String ejercicioDiaId, EjercicioDiaRequest req) {
         EjercicioDia config = buscarEjercicioDia(ejercicioDiaId);
-        validarRango(req);
-        config.configurar(req.seriesObjetivo(), req.repsMin(), req.repsMax(), req.pesoBase(), req.unidad());
+        Medida medida = Medida.oReps(req.medida());
+        validarRango(req, medida);
 
         Ejercicio ejercicio = ejercicios.findById(config.getEjercicioId())
                 .orElseThrow(() -> new NoEncontradoException("Ejercicio no encontrado"));
         String limpio = ReglasRegistro.limpiarNombre(req.nombre());
         String clave = ReglasRegistro.normalizarNombre(req.nombre());
+        if (limpio.isEmpty()) {
+            throw new SolicitudInvalidaException("El ejercicio necesita un nombre");
+        }
         if (!ejercicio.getNombre().equals(limpio)) {
             ejercicios.findByNombreNormalizado(clave)
                     .filter(otro -> !otro.getId().equals(ejercicio.getId()))
@@ -132,28 +153,59 @@ public class RutinaServicio {
                     });
             ejercicio.renombrar(limpio, clave);
         }
+        aplicarMedida(ejercicio, medida);
+
+        DiaRutina dia = dias.findById(config.getDiaId())
+                .orElseThrow(() -> new NoEncontradoException("Día de rutina no encontrado"));
+        for (DiaRutina d : gemelos(dia)) {
+            ejerciciosDia.findByDiaIdAndEjercicioId(d.getId(), ejercicio.getId()).ifPresent(c ->
+                    c.configurar(req.seriesObjetivo(), req.repsMin(), req.repsMax(), req.pesoBase(), req.unidad()));
+        }
         return obtener();
     }
 
-    /** RN-04: quitar de un día no borra el historial del ejercicio. */
+    /** RN-04 y RN-43: quita el ejercicio del día y de los días con el mismo nombre; su historial se conserva. */
     public RutinaDto quitarEjercicio(String ejercicioDiaId) {
         EjercicioDia config = buscarEjercicioDia(ejercicioDiaId);
-        String diaId = config.getDiaId();
-        ejerciciosDia.delete(config);
+        DiaRutina dia = dias.findById(config.getDiaId())
+                .orElseThrow(() -> new NoEncontradoException("Día de rutina no encontrado"));
+        String ejercicioId = config.getEjercicioId();
+        List<DiaRutina> afectados = gemelos(dia);
+        for (DiaRutina d : afectados) {
+            ejerciciosDia.findByDiaIdAndEjercicioId(d.getId(), ejercicioId).ifPresent(ejerciciosDia::delete);
+        }
         ejerciciosDia.flush();
-        renumerarEjercicios(diaId, ejerciciosDia.findByDiaIdOrderByOrdenAsc(diaId).stream()
-                .map(EjercicioDia::getId).toList());
+        for (DiaRutina d : afectados) {
+            renumerarEjercicios(d.getId(), ejerciciosDia.findByDiaIdOrderByOrdenAsc(d.getId()).stream()
+                    .map(EjercicioDia::getId).toList());
+        }
         return obtener();
     }
 
+    /** RN-43: el nuevo orden se copia a los días con el mismo nombre (los ejercicios que solo tenga otro día quedan al final). */
     public RutinaDto reordenarEjercicios(String diaId, List<String> ids) {
-        buscarDia(diaId);
-        List<String> actuales = ejerciciosDia.findByDiaIdOrderByOrdenAsc(diaId).stream()
-                .map(EjercicioDia::getId).toList();
-        if (ids.size() != actuales.size() || !new HashSet<>(ids).equals(new HashSet<>(actuales))) {
+        DiaRutina dia = buscarDia(diaId);
+        List<EjercicioDia> actuales = ejerciciosDia.findByDiaIdOrderByOrdenAsc(diaId);
+        List<String> idsActuales = actuales.stream().map(EjercicioDia::getId).toList();
+        if (ids.size() != idsActuales.size() || !new HashSet<>(ids).equals(new HashSet<>(idsActuales))) {
             throw new SolicitudInvalidaException("El nuevo orden debe incluir exactamente los ejercicios del día");
         }
         renumerarEjercicios(diaId, ids);
+
+        Map<String, String> ejercicioDe = actuales.stream()
+                .collect(Collectors.toMap(EjercicioDia::getId, EjercicioDia::getEjercicioId));
+        List<String> ordenEjercicios = ids.stream().map(ejercicioDe::get).toList();
+        for (DiaRutina d : gemelos(dia)) {
+            if (d.getId().equals(diaId)) {
+                continue;
+            }
+            List<EjercicioDia> suyos = new ArrayList<>(ejerciciosDia.findByDiaIdOrderByOrdenAsc(d.getId()));
+            suyos.sort(Comparator.comparingInt((EjercicioDia e) -> {
+                int i = ordenEjercicios.indexOf(e.getEjercicioId());
+                return i < 0 ? Integer.MAX_VALUE : i;
+            }));
+            renumerarEjercicios(d.getId(), suyos.stream().map(EjercicioDia::getId).toList());
+        }
         return obtener();
     }
 
@@ -177,7 +229,7 @@ public class RutinaServicio {
             DiaRutina dia = dias.save(new DiaRutina(UUID.randomUUID().toString(), ++orden, entrada.getKey()));
             int posicion = 0;
             for (String nombre : entrada.getValue()) {
-                Ejercicio ejercicio = obtenerOCrearEjercicio(nombre);
+                Ejercicio ejercicio = obtenerOCrearEjercicio(nombre, Medida.REPS);
                 ejerciciosDia.save(new EjercicioDia(UUID.randomUUID().toString(), dia.getId(), ejercicio.getId(),
                         ++posicion, 3, 8, 12, 0, Unidad.LB));
             }
@@ -187,20 +239,54 @@ public class RutinaServicio {
 
     // ---------------------------------------------------------------------------------------------
 
-    private Ejercicio obtenerOCrearEjercicio(String nombre) {
+    private Ejercicio obtenerOCrearEjercicio(String nombre, Medida medida) {
         String limpio = ReglasRegistro.limpiarNombre(nombre);
         if (limpio.isEmpty()) {
             throw new SolicitudInvalidaException("El ejercicio necesita un nombre");
         }
         String clave = ReglasRegistro.normalizarNombre(nombre);
         return ejercicios.findByNombreNormalizado(clave)
-                .orElseGet(() -> ejercicios.saveAndFlush(new Ejercicio(UUID.randomUUID().toString(), limpio, clave)));
+                .orElseGet(() -> ejercicios.saveAndFlush(
+                        new Ejercicio(UUID.randomUUID().toString(), limpio, clave, medida)));
     }
 
-    private static void validarRango(EjercicioDiaRequest req) {
-        if (req.repsMin() > req.repsMax()) {
-            throw new SolicitudInvalidaException("Las reps mínimas no pueden superar a las máximas");
+    /** RN-44: el formato es del ejercicio y solo cambia si todavía no tiene series registradas. */
+    private void aplicarMedida(Ejercicio ejercicio, Medida medida) {
+        if (ejercicio.getMedida() == medida) {
+            return;
         }
+        if (series.existsByEjercicioId(ejercicio.getId())) {
+            throw new ConflictoException("\"" + ejercicio.getNombre() + "\" ya tiene series registradas"
+                    + (ejercicio.getMedida() == Medida.TIEMPO ? " por tiempo" : " en repeticiones")
+                    + ": su formato no se puede cambiar");
+        }
+        ejercicio.cambiarMedida(medida);
+    }
+
+    /** RN-02 y RN-45: mínimo ≤ máximo; hasta 100 reps o hasta 10 h por tiempo. */
+    private static void validarRango(EjercicioDiaRequest req, Medida medida) {
+        if (req.repsMin() > req.repsMax()) {
+            throw new SolicitudInvalidaException(medida == Medida.TIEMPO
+                    ? "El tiempo mínimo no puede superar al máximo"
+                    : "Las reps mínimas no pueden superar a las máximas");
+        }
+        if (req.repsMax() > medida.maxObjetivo()) {
+            throw new SolicitudInvalidaException(medida == Medida.TIEMPO
+                    ? "El tiempo objetivo no puede pasar de 10 horas"
+                    : "Las reps objetivo no pueden pasar de 100");
+        }
+    }
+
+    /** RN-43: días activos con el mismo nombre (sin distinguir mayúsculas), incluido el propio. */
+    private List<DiaRutina> gemelos(DiaRutina dia) {
+        String clave = ReglasRegistro.normalizarNombre(dia.getNombre());
+        List<DiaRutina> lista = dias.findByActivoTrueOrderByOrdenAsc().stream()
+                .filter(d -> ReglasRegistro.normalizarNombre(d.getNombre()).equals(clave))
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (lista.stream().noneMatch(d -> d.getId().equals(dia.getId()))) {
+            lista.add(dia);
+        }
+        return lista;
     }
 
     private static String nombreDia(String nombre) {

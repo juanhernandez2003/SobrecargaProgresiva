@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
+import type { Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
+import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { SelectorVista } from '../componentes/SelectorVista'
 import { Stepper } from '../componentes/Stepper'
 import {
-  etiquetaUnidad, fechaCorta, leerNumero, mmss, numPeso, textoPeso, textoSerie, unidadDe, unidadVisible, type Vista,
+  duracion, duracionEditable, etiquetaUnidad, fechaCorta, leerDuracion, leerNumero, mmss, numPeso, textoObjetivo, textoPeso,
+  textoSerie, unidadDe, unidadVisible, type Vista,
 } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
@@ -17,12 +19,15 @@ import { useVista } from '../estado/vista'
 
 const REPS_MAX = 200
 
-/** RN-18: devuelve peso en kg y reps, o null si algo no es válido. */
-function validar(peso: ValorPeso, repsTxt: string): { pesoKg: number; reps: number } | null {
+const medidaDe = (p: PlanEjercicio): Medida => p.medida ?? 'REPS'
+
+/** RN-18 y RN-45: peso en kg y reps (o segundos si el ejercicio es por tiempo), o null si algo no es válido. */
+function validar(peso: ValorPeso, cantidadTxt: string, medida: Medida): { pesoKg: number; reps: number } | null {
   const pesoKg = pesoEnKg(peso)
-  const reps = leerNumero(repsTxt)
+  const reps = medida === 'TIEMPO' ? leerDuracion(cantidadTxt) : leerNumero(cantidadTxt)
   if (pesoKg === null || reps === null) return null
-  if (!Number.isInteger(reps) || reps < 1 || reps > REPS_MAX) return null
+  const max = medida === 'TIEMPO' ? TIEMPO_MAX_SEG : REPS_MAX
+  if (!Number.isInteger(reps) || reps < 1 || reps > max) return null
   return { pesoKg, reps }
 }
 
@@ -101,7 +106,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
 
   const subtitulo =
     fase === 'previa'
-      ? `Objetivo ${p.seriesObjetivo} × ${p.repsMin}–${p.repsMax}`
+      ? `Objetivo ${p.seriesObjetivo} × ${textoObjetivo(p.repsMin, p.repsMax, medidaDe(p))}`
       : n > total || fase === 'evaluacion'
         ? `${hoy.length} de ${total} series${hoy.length > total ? ' (con adicionales)' : ''}`
         : `Serie ${n} de ${total}`
@@ -140,7 +145,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
               <li key={s.id}>
                 <button type="button" className="fila-serie" onClick={() => setEditando(s)}>
                   <span className="serie-num">S{s.numero}</span>
-                  <span className="serie-valor">{textoSerie(s, vista)}</span>
+                  <span className="serie-valor">{textoSerie(s, vista, medidaDe(p))}</span>
                   <span className="serie-descanso">
                     {s.descansoSeg !== null ? (
                       <>
@@ -177,7 +182,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
         onVolver()
       }} />
 
-      <EditarSerie serie={editando} onCerrar={() => setEditando(null)} />
+      <EditarSerie serie={editando} medida={medidaDe(p)} onCerrar={() => setEditando(null)} />
 
       <Hoja abierta={confirmarFin} onCerrar={() => setConfirmarFin(false)} centrada titulo="¿Terminar el ejercicio?">
         <p className="dialogo-texto">
@@ -217,7 +222,7 @@ function Previa({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: nu
             {anterior.series.map((s) => (
               <li key={s.id} className={`fila-serie estatica ${s.numero === n && hoy.length > 0 ? 'siguiente' : ''}`}>
                 <span className="serie-num">S{s.numero}</span>
-                <span className="serie-valor">{textoSerie(s, vista)}</span>
+                <span className="serie-valor">{textoSerie(s, vista, medidaDe(p))}</span>
                 <span className="serie-descanso">
                   {s.descansoSeg !== null && (
                     <>
@@ -236,7 +241,7 @@ function Previa({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: nu
             No hay una sesión anterior de este ejercicio en este día. Lo que hagas hoy será la referencia.
           </p>
           <p>
-            Objetivo: {p.seriesObjetivo} series de {p.repsMin}–{p.repsMax} reps
+            Objetivo: {p.seriesObjetivo} series de {textoObjetivo(p.repsMin, p.repsMax, medidaDe(p))}
             {p.pesoBase > 0 ? ` · ${textoPeso(p.pesoBase, unidadVisible(vista, unidadBase), unidadVisible(vista, unidadBase) === unidadBase)}` : ''}
           </p>
         </>
@@ -255,7 +260,7 @@ function Referencia({ p, n, titulo, vista }: { p: PlanEjercicio; n: number; titu
       <p className="referencia-titulo">{titulo}</p>
       {ref ? (
         <>
-          <p className="referencia-valor">{textoSerie(ref, vista)}</p>
+          <p className="referencia-valor">{textoSerie(ref, vista, medidaDe(p))}</p>
           <p className="tenue">
             Sesión anterior · {fechaCorta(p.anterior!.fecha)}
             {ref.descansoSeg !== null ? ` · descansaste ${mmss(ref.descansoSeg)}` : ''}
@@ -264,12 +269,12 @@ function Referencia({ p, n, titulo, vista }: { p: PlanEjercicio; n: number; titu
       ) : p.anterior ? (
         <>
           <p className="referencia-valor tenue">Sin datos para esta serie</p>
-          {ultima && <p className="tenue pequeno">Última de la sesión anterior: {textoSerie(ultima, vista)}</p>}
+          {ultima && <p className="tenue pequeno">Última de la sesión anterior: {textoSerie(ultima, vista, medidaDe(p))}</p>}
         </>
       ) : (
         <>
           <p className="referencia-valor tenue">–</p>
-          <p className="tenue pequeno">Primera vez · objetivo {p.repsMin}–{p.repsMax} reps</p>
+          <p className="tenue pequeno">Primera vez · objetivo {textoObjetivo(p.repsMin, p.repsMax, medidaDe(p))}</p>
         </>
       )}
     </section>
@@ -282,15 +287,19 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
     return valorInicial(s.pesoKg, s.unidad)
   })
   const [reps, setReps] = useState('')
+  const medida = medidaDe(p)
   const ref = p.anterior?.series[n - 1]
   const repsGuia = ref?.reps ?? null
-  const valido = validar(peso, reps)
+  const valido = validar(peso, reps, medida)
 
   return (
     <>
       <Referencia p={p} n={n} vista={vista} titulo={`Serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
       <section className="tarjeta formulario-serie">
         <CampoPeso valor={peso} onCambio={setPeso} />
+        {medida === 'TIEMPO' ? (
+          <CampoTiempo valor={reps} onCambio={setReps} guia={repsGuia} porDefecto={p.repsMin} />
+        ) : (
         <Stepper
           etiqueta="Reps"
           valor={reps}
@@ -302,6 +311,7 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
           // RN-17: con el campo vacío, + pone las anteriores + 1 y − las anteriores − 1
           alVacio={(d) => (repsGuia !== null ? repsGuia + d : p.repsMin)}
         />
+        )}
         <button
           type="button"
           className="boton grande"
@@ -351,12 +361,17 @@ function Evaluacion({
   onSiguiente: () => void
 }) {
   const e = evaluarSobrecarga(anterior, hoy)
+  const tiempo = medidaDe(p) === 'TIEMPO'
   const ultima = hoy[hoy.length - 1]
   const original = ultima ? unidadDe(ultima) : 'KG'
   // RN-42: la regla compara en kg; aquí solo se muestran los valores en la unidad elegida.
   const u = unidadVisible(vista, original)
   const v = (pesoKg: number) => numPeso(pesoKg, u, false)
   const et = etiquetaUnidad(u)
+  // RN-46: por tiempo, el volumen es peso × segundos y la cantidad son segundos
+  const etVol = tiempo ? `${et}·s` : et
+  const cant = (n: number) => (tiempo ? duracion(n) : `${n} ${n === 1 ? 'rep' : 'reps'}`)
+  const total = tiempo ? 'Tiempo total' : 'Reps totales'
   const titulo =
     e.resultado === 'LOGRADA'
       ? '¡Sobrecarga lograda!'
@@ -379,12 +394,13 @@ function Evaluacion({
             )}
             {e.superoVolumen && !e.comparaPorReps && (
               <li>
-                Más volumen: {v(e.volumenAnterior)} → <b>{v(e.volumenHoy)} {et}</b>
+                Más volumen: {v(e.volumenAnterior)} → <b>{v(e.volumenHoy)} {etVol}</b>
               </li>
             )}
             {e.superoVolumen && e.comparaPorReps && (
               <li>
-                Más reps totales: {e.repsAnterior} → <b>{e.repsHoy}</b>
+                Más {tiempo ? 'tiempo total' : 'reps totales'}: {tiempo ? duracion(e.repsAnterior) : e.repsAnterior} →{' '}
+                <b>{tiempo ? duracion(e.repsHoy) : e.repsHoy}</b>
               </li>
             )}
           </ul>
@@ -393,15 +409,16 @@ function Evaluacion({
           <>
             {e.comparaPorReps ? (
               <p>
-                Reps totales: {e.repsHoy} de {e.repsAnterior}{e.repsHoy === e.repsAnterior ? ' (igualar no cuenta)' : ''}.
+                {total}: {tiempo ? duracion(e.repsHoy) : e.repsHoy} de {tiempo ? duracion(e.repsAnterior) : e.repsAnterior}
+                {e.repsHoy === e.repsAnterior ? ' (igualar no cuenta)' : ''}.
               </p>
             ) : (
               <p>
                 {e.volumenFaltante === 0 ? (
-                  <>Igualaste la sesión anterior ({v(e.volumenAnterior)} {et} de volumen). Igualar no cuenta como sobrecarga.</>
+                  <>Igualaste la sesión anterior ({v(e.volumenAnterior)} {etVol} de volumen). Igualar no cuenta como sobrecarga.</>
                 ) : (
                   <>
-                    Volumen: {v(e.volumenHoy)} de {v(e.volumenAnterior)} {et}. Te faltan <b>{v(e.volumenFaltante)} {et}</b>.
+                    Volumen: {v(e.volumenHoy)} de {v(e.volumenAnterior)} {etVol}. Te faltan <b>{v(e.volumenFaltante)} {etVol}</b>.
                   </>
                 )}
               </p>
@@ -409,8 +426,8 @@ function Evaluacion({
             {e.repsNecesarias !== null && (
               <p className="sugerencia">
                 {e.comparaPorReps
-                  ? `Necesitas ${e.repsNecesarias} ${e.repsNecesarias === 1 ? 'rep' : 'reps'} en una serie adicional.`
-                  : `Con ${textoPeso(e.pesoReferencia ?? 0, u, u === original)} necesitas ${e.repsNecesarias} ${e.repsNecesarias === 1 ? 'rep' : 'reps'} en una serie adicional.`}
+                  ? `Necesitas ${cant(e.repsNecesarias)} en una serie adicional.`
+                  : `Con ${textoPeso(e.pesoReferencia ?? 0, u, u === original)} necesitas ${cant(e.repsNecesarias)} en una serie adicional.`}
               </p>
             )}
           </>
@@ -428,22 +445,26 @@ function Evaluacion({
   )
 }
 
-function EditarSerie({ serie, onCerrar }: { serie: SerieDto | null; onCerrar: () => void }) {
+function EditarSerie({ serie, medida, onCerrar }: { serie: SerieDto | null; medida: Medida; onCerrar: () => void }) {
   return (
     <Hoja abierta={serie !== null} onCerrar={onCerrar} titulo={serie ? `Corregir serie ${serie.numero}` : undefined}>
-      {serie && <EditarSerieForm key={serie.id} serie={serie} onCerrar={onCerrar} />}
+      {serie && <EditarSerieForm key={serie.id} serie={serie} medida={medida} onCerrar={onCerrar} />}
     </Hoja>
   )
 }
 
-function EditarSerieForm({ serie, onCerrar }: { serie: SerieDto; onCerrar: () => void }) {
+function EditarSerieForm({ serie, medida, onCerrar }: { serie: SerieDto; medida: Medida; onCerrar: () => void }) {
   const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(serie.peso, unidadDe(serie)))
-  const [reps, setReps] = useState(String(serie.reps))
-  const valido = validar(peso, reps)
+  const [reps, setReps] = useState(medida === 'TIEMPO' ? duracionEditable(serie.reps) : String(serie.reps))
+  const valido = validar(peso, reps, medida)
   return (
     <div className="formulario-serie">
       <CampoPeso valor={peso} onCambio={setPeso} />
-      <Stepper etiqueta="Reps" valor={reps} onCambio={setReps} paso={1} min={1} max={REPS_MAX} />
+      {medida === 'TIEMPO' ? (
+        <CampoTiempo valor={reps} onCambio={setReps} guia={serie.reps} />
+      ) : (
+        <Stepper etiqueta="Reps" valor={reps} onCambio={setReps} paso={1} min={1} max={REPS_MAX} />
+      )}
       <button type="button" className="boton grande" disabled={!valido} onClick={() => {
         if (valido) editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad)
         onCerrar()
