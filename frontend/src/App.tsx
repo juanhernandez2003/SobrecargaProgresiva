@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from 'react'
+import { EVENTO_NO_AUTORIZADO, guardarClave, obtenerClave } from './api/cliente'
+import { Avisos } from './componentes/Aviso'
+import { procesar } from './estado/cola'
+import { sesionActual, type UltimaFinalizada } from './estado/sesion'
+import { Ajustes } from './pantallas/Ajustes'
+import { Ejercicio } from './pantallas/Ejercicio'
+import { Inicio } from './pantallas/Inicio'
+import { Rutina } from './pantallas/Rutina'
+import { Sesion } from './pantallas/Sesion'
+
+type Pantalla = 'inicio' | 'sesion' | 'ejercicio' | 'rutina' | 'ajustes'
+
+function pantallaInicial(): Pantalla {
+  const s = sesionActual()
+  if (!s) return 'inicio'
+  return s.actual && s.actual.fase !== 'previa' ? 'ejercicio' : 'sesion'
+}
+
+export default function App() {
+  const [pantalla, setPantalla] = useState<Pantalla>(pantallaInicial)
+  const [resaltar, setResaltar] = useState<string | null>(null)
+  const [pidiendoClave, setPidiendoClave] = useState(false)
+
+  useEffect(() => {
+    const oir = () => setPidiendoClave(true)
+    window.addEventListener(EVENTO_NO_AUTORIZADO, oir)
+    void procesar()
+    return () => window.removeEventListener(EVENTO_NO_AUTORIZADO, oir)
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pantalla])
+
+  const irLista = useCallback(() => setPantalla('sesion'), [])
+
+  function terminada(ultima: UltimaFinalizada | null) {
+    setResaltar(ultima?.fecha ?? null) // RN-35
+    setPantalla('inicio')
+  }
+
+  if (pidiendoClave) {
+    return <PedirClave onListo={() => {
+      setPidiendoClave(false)
+      void procesar()
+    }} />
+  }
+
+  return (
+    <>
+      {pantalla === 'inicio' && (
+        <Inicio resaltar={resaltar} onEntrenar={() => setPantalla('sesion')} onIr={setPantalla} />
+      )}
+      {pantalla === 'sesion' && <Sesion onAbrirEjercicio={() => setPantalla('ejercicio')} onTerminada={terminada} />}
+      {pantalla === 'ejercicio' && <Ejercicio onVolver={irLista} />}
+      {pantalla === 'rutina' && <Rutina onVolver={() => setPantalla('inicio')} />}
+      {pantalla === 'ajustes' && <Ajustes onVolver={() => setPantalla(sesionActual() ? 'sesion' : 'inicio')} />}
+      <Avisos />
+    </>
+  )
+}
+
+function PedirClave({ onListo }: { onListo: () => void }) {
+  const [clave, setClave] = useState(obtenerClave)
+  return (
+    <main className="pantalla">
+      <section className="tarjeta centrada clave">
+        <p className="titulo-tarjeta">API key</p>
+        <p className="tenue">
+          El servidor pide una clave. Escribe la misma que pusiste en APP_API_KEY al desplegarlo. Solo se pide una vez.
+        </p>
+        <form className="formulario" onSubmit={(e) => {
+          e.preventDefault()
+          guardarClave(clave)
+          onListo()
+        }}>
+          <input value={clave} onChange={(e) => setClave(e.target.value)} autoCapitalize="none" autoCorrect="off"
+            spellCheck={false} type="password" aria-label="API key" autoFocus />
+          <button type="submit" className="boton grande" disabled={!clave.trim()}>
+            Entrar
+          </button>
+        </form>
+      </section>
+    </main>
+  )
+}

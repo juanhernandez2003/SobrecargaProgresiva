@@ -1,0 +1,87 @@
+package com.juanhernandez.sobrecarga.api;
+
+import com.juanhernandez.sobrecarga.dominio.Evaluacion;
+import com.juanhernandez.sobrecarga.dominio.Unidad;
+import com.juanhernandez.sobrecarga.modelo.Serie;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/** Contrato JSON de sesiones, series, inicio, calendario y planes. */
+public final class SesionDtos {
+
+    private SesionDtos() {
+    }
+
+    /** `peso` siempre en kg; `unidad` es la unidad en que se registró (RN-39). */
+    public record SerieDto(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
+                           Integer descansoSeg, boolean adicional, Unidad unidad) {
+        public static SerieDto de(Serie s) {
+            return new SerieDto(s.getId(), s.getSesionId(), s.getEjercicioId(), s.getNumero(), s.getPeso(),
+                    s.getReps(), s.getDescansoSeg(), s.isAdicional(), s.getUnidad());
+        }
+    }
+
+    public record DiaCicloDto(String id, int posicion, String nombre) {
+    }
+
+    public record SesionActivaDto(String id, String diaRutinaId, LocalDate fecha, Instant iniciadaEn,
+                                  List<SerieDto> series) {
+    }
+
+    public record InicioDto(List<DiaCicloDto> dias, String diaSugeridoId, SesionActivaDto sesionActiva,
+                            LocalDate primeraFecha) {
+    }
+
+    public record DiaCalendarioDto(LocalDate fecha, String sesionId, String diaRutinaId, String diaNombre) {
+    }
+
+    public record AnteriorDto(String sesionId, LocalDate fecha, List<SerieDto> series) {
+    }
+
+    public record PlanEjercicioDto(String ejercicioId, String nombre, int orden, int seriesObjetivo, int repsMin,
+                                   int repsMax, double pesoBase, Unidad unidad, AnteriorDto anterior) {
+    }
+
+    public record PlanDiaDto(String diaRutinaId, List<PlanEjercicioDto> ejercicios) {
+    }
+
+    public record ResumenEjercicioDto(String ejercicioId, String nombre, List<SerieDto> hoy, AnteriorDto anterior,
+                                      Evaluacion evaluacion) {
+    }
+
+    public record ResumenSesionDto(String id, String diaRutinaId, String diaNombre, LocalDate fecha,
+                                   Instant iniciadaEn, Instant finalizadaEn, List<ResumenEjercicioDto> ejercicios) {
+    }
+
+    public record CrearSesionRequest(
+            @NotBlank @Size(max = 36) String diaRutinaId,
+            @NotNull LocalDate fecha,
+            @NotNull Instant iniciadaEn) {
+    }
+
+    public record FinalizarSesionRequest(Instant finalizadaEn) {
+    }
+
+    public record FinalizarSesionResponse(boolean descartada) {
+    }
+
+    /** RN-18: peso 0–1000 kg, reps 1–200. RN-39: `peso` en kg; `unidad` (null = kg) es la del registro. */
+    public record GuardarSerieRequest(
+            @NotBlank @Size(max = 36) String sesionId,
+            @NotBlank @Size(max = 36) String ejercicioId,
+            @Min(1) @Max(100) int numero,
+            @DecimalMin("0") @DecimalMax("1000") double peso,
+            @Min(1) @Max(200) int reps,
+            Integer descansoSeg,
+            boolean adicional,
+            Unidad unidad) {
+    }
+}

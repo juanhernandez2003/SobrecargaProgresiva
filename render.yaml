@@ -1,0 +1,22 @@
+# Render Blueprint: crea el servicio web gratuito a partir del Dockerfile.
+# Render lo lee al hacer New -> Blueprint con este repositorio.
+services:
+  - type: web
+    name: sobrecarga
+    runtime: docker
+    plan: free
+    region: virginia          # la más cercana a Bogotá; usa la misma zona en Neon (AWS us-east-1)
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/salud
+    envVars:
+      # Render te los pide al crear el servicio (sacados de la cadena de conexión de Neon)
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      # La clave que la app te pedirá una vez en el iPhone. Invéntala tú.
+      - key: APP_API_KEY
+        sync: false

@@ -1,0 +1,23 @@
+# Correr todo en tu PC con PostgreSQL, igual que en producción:  docker compose up --build
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: sobrecarga
+      POSTGRES_USER: sobrecarga
+      POSTGRES_PASSWORD: sobrecarga
+    volumes:
+      - datos:/var/lib/postgresql/data
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sobrecarga
+      SPRING_DATASOURCE_USERNAME: sobrecarga
+      SPRING_DATASOURCE_PASSWORD: sobrecarga
+      APP_API_KEY: cambia-esta-clave
+    depends_on:
+      - db
+volumes:
+  datos:

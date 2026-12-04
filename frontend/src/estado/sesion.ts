@@ -1,0 +1,267 @@
+// Sesión en curso. Vive en el teléfono (RN-36, RN-37): cada acción actualiza el estado local al instante,
+// lo guarda en localStorage y encola el cambio para el servidor.
+import { useSyncExternalStore } from 'react'
+import type { DiaCiclo, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
+import { hoyIso, uuid } from '../dominio/formato'
+import { guardar, leer } from './almacen'
+import { encolar } from './cola'
+
+export type Fase = 'previa' | 'serie' | 'descanso' | 'evaluacion'
+
+export interface EjercicioActual {
+  ejercicioId: string
+  fase: Fase
+  /** RN-21: instante (ms) en que empezó el descanso. */
+  descansoInicio: number | null
+  /** Serie a la que se le asignará el descanso (RN-22). */
+  serieDescansoId: string | null
+}
+
+export interface SesionLocal {
+  id: string
+  diaRutinaId: string
+  diaNombre: string
+  diaPosicion: number
+  fecha: string
+  iniciadaEn: number
+  plan: PlanEjercicio[]
+  series: SerieDto[]
+  terminados: string[]
+  actual: EjercicioActual | null
+}
+
+/** Lo último terminado en este teléfono, para el calendario y el día sugerido mientras se sincroniza. */
+export interface UltimaFinalizada {
+  sesionId: string
+  fecha: string
+  diaRutinaId: string
+  diaNombre: string
+  finalizadaEn: number
+}
+
+/** RN-24 */
+export const DESCANSO_MAXIMO_SEG = 30 * 60
+
+let estado: SesionLocal | null = leer<SesionLocal | null>('sesion', null)
+const oyentes = new Set<() => void>()
+
+function cambiar(nuevo: SesionLocal | null) {
+  estado = nuevo
+  guardar('sesion', nuevo)
+  oyentes.forEach((f) => f())
+}
+
+export function sesionActual(): SesionLocal | null {
+  return estado
+}
+
+export function useSesion(): SesionLocal | null {
+  return useSyncExternalStore(
+    (f) => {
+      oyentes.add(f)
+      return () => oyentes.delete(f)
+    },
+    () => estado,
+  )
+}
+
+// ---------- Consultas puras sobre el estado ----------
+
+/** RN-14: series planeadas = las de la sesión anterior (con adicionales) o las series objetivo. */
+export function planeadas(p: PlanEjercicio): number {
+  return p.anterior ? p.anterior.series.length : p.seriesObjetivo
+}
+
+export function seriesDe(s: SesionLocal, ejercicioId: string): SerieDto[] {
+  return s.series.filter((x) => x.ejercicioId === ejercicioId).sort((a, b) => a.numero - b.numero)
+}
+
+export type EstadoEjercicio = 'pendiente' | 'en_curso' | 'terminado'
+
+export function estadoEjercicio(s: SesionLocal, ejercicioId: string): EstadoEjercicio {
+  if (s.actual?.ejercicioId === ejercicioId && s.actual.fase !== 'previa') return 'en_curso'
+  if (s.terminados.includes(ejercicioId)) return 'terminado'
+  if (seriesDe(s, ejercicioId).length > 0) return 'en_curso'
+  return 'pendiente'
+}
+
+// ---------- Acciones ----------
+
+function cuerpoSerie(x: SerieDto) {
+  return {
+    sesionId: x.sesionId, ejercicioId: x.ejercicioId, numero: x.numero, peso: x.peso, reps: x.reps,
+    descansoSeg: x.descansoSeg, adicional: x.adicional, unidad: x.unidad ?? 'KG',
+  }
+}
+
+function enviarSerie(x: SerieDto, descripcion: string) {
+  encolar({ metodo: 'PUT', ruta: `/api/series/${x.id}`, cuerpo: cuerpoSerie(x), descripcion })
+}
+
+/** RN-08: empezar una sesión del día confirmado. */
+export function iniciarSesion(dia: DiaCiclo, plan: PlanEjercicio[]): void {
+  const id = uuid()
+  const ahora = Date.now()
+  const fecha = hoyIso()
+  cambiar({
+    id, diaRutinaId: dia.id, diaNombre: dia.nombre, diaPosicion: dia.posicion, fecha, iniciadaEn: ahora,
+    plan, series: [], terminados: [], actual: null,
+  })
+  encolar({
+    metodo: 'PUT', ruta: `/api/sesiones/${id}`,
+    cuerpo: { diaRutinaId: dia.id, fecha, iniciadaEn: new Date(ahora).toISOString() },
+    descripcion: `Empezar sesión ${dia.nombre}`,
+  })
+}
+
+/** Reconstruye en el teléfono una sesión que el servidor tiene en curso (p. ej. si se borró el almacenamiento). */
+export function restaurarSesion(activa: SesionActivaDto, dia: DiaCiclo, plan: PlanEjercicio[]): void {
+  cambiar({
+    id: activa.id, diaRutinaId: dia.id, diaNombre: dia.nombre, diaPosicion: dia.posicion, fecha: activa.fecha,
+    iniciadaEn: Date.parse(activa.iniciadaEn), plan, series: activa.series, actual: null,
+    terminados: plan
+      .filter((p) => activa.series.filter((x) => x.ejercicioId === p.ejercicioId).length >= planeadas(p))
+      .map((p) => p.ejercicioId),
+  })
+}
+
+export function abrirEjercicio(ejercicioId: string): void {
+  if (!estado) return
+  if (estado.actual?.ejercicioId === ejercicioId) return
+  // RN-23: cambiar de ejercicio descarta un descanso en marcha.
+  cambiar({ ...estado, actual: { ejercicioId, fase: 'previa', descansoInicio: null, serieDescansoId: null } })
+}
+
+export function empezarSeries(): void {
+  if (!estado?.actual) return
+  cambiar({ ...estado, actual: { ...estado.actual, fase: 'serie' } })
+}
+
+/**
+ * RN-19: guarda la serie y arranca el descanso en un toque; en la última planeada pasa a evaluación.
+ * RN-39: `pesoKg` siempre en kg; `unidad` es la unidad en que se registró.
+ */
+export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad): void {
+  if (!estado?.actual) return
+  const p = estado.plan.find((x) => x.ejercicioId === estado!.actual!.ejercicioId)
+  if (!p) return
+  const hechas = seriesDe(estado, p.ejercicioId)
+  const numero = hechas.length + 1
+  const serie: SerieDto = {
+    id: uuid(), sesionId: estado.id, ejercicioId: p.ejercicioId, numero, peso: pesoKg, reps, descansoSeg: null,
+    adicional: numero > planeadas(p), unidad,
+  }
+  const ultimaPlaneadaOMas = numero >= planeadas(p)
+  cambiar({
+    ...estado,
+    series: [...estado.series, serie],
+    // RN-33: una serie nueva reabre un ejercicio que estaba terminado
+    terminados: estado.terminados.filter((e) => e !== p.ejercicioId),
+    actual: ultimaPlaneadaOMas
+      ? { ...estado.actual, fase: 'evaluacion', descansoInicio: null, serieDescansoId: null }
+      : { ...estado.actual, fase: 'descanso', descansoInicio: Date.now(), serieDescansoId: serie.id },
+  })
+  enviarSerie(serie, `Serie ${numero} de ${p.nombre}`)
+}
+
+/** RN-22 y RN-24: para el cronómetro y guarda el descanso en la serie anterior. */
+export function terminarDescanso(): void {
+  if (!estado?.actual || estado.actual.fase !== 'descanso') return
+  const { descansoInicio, serieDescansoId } = estado.actual
+  let series = estado.series
+  if (descansoInicio && serieDescansoId) {
+    const seg = Math.round((Date.now() - descansoInicio) / 1000)
+    const valor = seg > DESCANSO_MAXIMO_SEG ? null : seg
+    series = series.map((x) => (x.id === serieDescansoId ? { ...x, descansoSeg: valor } : x))
+    const actualizada = series.find((x) => x.id === serieDescansoId)
+    if (actualizada) enviarSerie(actualizada, `Descanso tras serie ${actualizada.numero}`)
+  }
+  cambiar({ ...estado, series, actual: { ...estado.actual, fase: 'serie', descansoInicio: null, serieDescansoId: null } })
+}
+
+/** RN-30: la serie adicional empieza por el descanso de la última serie. */
+export function serieAdicional(): void {
+  if (!estado?.actual) return
+  const hechas = seriesDe(estado, estado.actual.ejercicioId)
+  const ultima = hechas[hechas.length - 1]
+  cambiar({
+    ...estado,
+    actual: { ...estado.actual, fase: 'descanso', descansoInicio: Date.now(), serieDescansoId: ultima?.id ?? null },
+  })
+}
+
+/** RN-23 y RN-33: termina el ejercicio actual; sin series vuelve a pendiente. */
+export function terminarEjercicio(): void {
+  if (!estado?.actual) return
+  const id = estado.actual.ejercicioId
+  const conSeries = seriesDe(estado, id).length > 0
+  cambiar({
+    ...estado,
+    terminados: conSeries ? [...estado.terminados.filter((e) => e !== id), id] : estado.terminados,
+    actual: null,
+  })
+}
+
+/** Salir a la lista sin terminar el ejercicio (el descanso sigue corriendo). */
+export function volverALista(): void {
+  if (!estado?.actual) return
+  if (estado.actual.fase === 'previa') cambiar({ ...estado, actual: null })
+}
+
+/** RN-20 */
+export function editarSerie(id: string, pesoKg: number, reps: number, unidad: Unidad): void {
+  if (!estado) return
+  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad } : x))
+  cambiar({ ...estado, series })
+  const s = series.find((x) => x.id === id)
+  if (s) enviarSerie(s, `Corregir serie ${s.numero}`)
+}
+
+/** RN-20: borra y renumera las siguientes del mismo ejercicio. */
+export function borrarSerie(id: string): void {
+  if (!estado) return
+  const borrada = estado.series.find((x) => x.id === id)
+  if (!borrada) return
+  const series = estado.series
+    .filter((x) => x.id !== id)
+    .map((x) =>
+      x.ejercicioId === borrada.ejercicioId && x.numero > borrada.numero ? { ...x, numero: x.numero - 1 } : x,
+    )
+  let actual = estado.actual
+  if (actual?.serieDescansoId === id) {
+    actual = { ...actual, fase: 'serie', descansoInicio: null, serieDescansoId: null }
+  }
+  cambiar({ ...estado, series, actual })
+  encolar({ metodo: 'DELETE', ruta: `/api/series/${id}`, descripcion: `Borrar serie ${borrada.numero}` })
+}
+
+/** RN-34 y RN-35: termina la sesión. Devuelve la fecha que se debe resaltar en el calendario, o null. */
+export function finalizarSesion(): UltimaFinalizada | null {
+  if (!estado) return null
+  const s = estado
+  encolar({
+    metodo: 'POST', ruta: `/api/sesiones/${s.id}/finalizar`, cuerpo: { finalizadaEn: new Date().toISOString() },
+    descripcion: `Terminar sesión ${s.diaNombre}`,
+  })
+  cambiar(null)
+  if (s.series.length === 0) return null
+  const ultima: UltimaFinalizada = {
+    sesionId: s.id, fecha: s.fecha, diaRutinaId: s.diaRutinaId, diaNombre: s.diaNombre, finalizadaEn: Date.now(),
+  }
+  guardar('ultimaFinalizada', ultima)
+  return ultima
+}
+
+export function descartarSesion(): void {
+  if (!estado) return
+  encolar({ metodo: 'DELETE', ruta: `/api/sesiones/${estado.id}`, descripcion: 'Descartar sesión' })
+  cambiar(null)
+}
+
+export function ultimaFinalizada(): UltimaFinalizada | null {
+  return leer<UltimaFinalizada | null>('ultimaFinalizada', null)
+}
+
+export function olvidarUltimaFinalizada(): void {
+  guardar('ultimaFinalizada', null)
+}

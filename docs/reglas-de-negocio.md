@@ -1,0 +1,72 @@
+# Reglas de negocio
+
+42 reglas en 9 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+
+## A. Rutina
+
+- **RN-01** La rutina es un ciclo de días ordenados (Día 1 … Día N). Cada día tiene un nombre corto (Push, Pull, Legs…) que es lo que se ve en el calendario. "Día 4: Pull" es posición + nombre.
+- **RN-02** Cada día tiene una lista ordenada de ejercicios con su configuración: series objetivo (1–10), rango de reps objetivo (mínimo–máximo, entre 1 y 100) peso base (0–1000 kg o su equivalente en lb; 0 = peso corporal) y unidad preferida (kg o lb; lb por defecto, que es como vienen los implementos del gym).
+- **RN-03** Un ejercicio es único por nombre, sin distinguir mayúsculas ni espacios extra. El mismo ejercicio puede estar en varios días con configuración distinta, y su historial se lleva por separado en cada día (RN-12).
+- **RN-04** Renombrar un ejercicio lo renombra en todos los días y en el historial (sirve para corregir errores de escritura). Quitar un ejercicio de un día no borra su historial.
+- **RN-05** Eliminar un día sin sesiones lo borra. Un día con sesiones se archiva: sale del ciclo, pero sus sesiones siguen en el calendario.
+- **RN-06** Si no hay rutina, la app ofrece una plantilla Push/Pull/Legs de 6 días (3 series de 8–12, peso base 0, en libras) para ajustarla.
+
+## B. Inicio y calendario
+
+- **RN-07** El día sugerido es el siguiente en el ciclo al día de la última sesión terminada. Si nunca has entrenado, es el Día 1. Si el día de la última sesión fue archivado, se toma el siguiente por posición.
+- **RN-08** Puedes cambiar el día sugerido antes de empezar. Tocar "Empezar" confirma el día.
+- **RN-09** Solo hay una sesión en curso a la vez. Si al abrir la app hay una sin terminar, el botón dice "Continuar sesión".
+- **RN-10** El calendario mensual muestra el nombre del día de rutina en cada fecha con sesión terminada y "Descanso" en cada fecha pasada sin sesión, contando desde la primera sesión. Antes de esa fecha y en el futuro no muestra nada.
+- **RN-11** Tocar una fecha entrenada abre el resumen de esa sesión con la comparación de cada ejercicio.
+
+## C. Sesión anterior y referencia
+
+- **RN-12** La sesión anterior de un ejercicio es la última sesión terminada **del mismo día de rutina** en la que se hizo ese ejercicio. Si se saltó la última vez, se busca más atrás. Las fechas se muestran como día/mes (3/10).
+- **RN-13** En el listado, cada ejercicio muestra su sesión anterior así: "26/11 · 3 series · 12–15 reps · 40 kg". Las reps van como rango mínimo–máximo; si el peso varió entre series, también va como rango. Sin historial se muestra "–".
+- **RN-14** Las series planeadas de hoy son las de la sesión anterior, incluidas sus adicionales. Sin sesión anterior, son las series objetivo del día.
+- **RN-15** En la serie n se muestra la serie n de la sesión anterior: peso, reps y descanso. Si no existe (serie de más), se muestra "Sin datos para esta serie" y, en pequeño, la última serie de la sesión anterior.
+
+## D. Registro de series
+
+- **RN-16** El peso viene precargado, en la unidad en que se registró, con el de la serie n anterior; si no existe, con el de la última serie de hoy en ese ejercicio; si no, con la última serie de la sesión anterior; y si no, con el peso base en la unidad del ejercicio. Los botones lo mueven de a 2.5 kg o de a 5 lb, y también se puede escribir.
+- **RN-17** Las reps empiezan vacías y muestran las de la serie anterior como guía. Con el campo vacío, "+" pone las anteriores + 1 y "−" las anteriores − 1. Sin referencia, parten del mínimo del rango objetivo.
+- **RN-18** Validación: peso entre 0 y 1000 kg (2204 lb); reps enteras entre 1 y 200.
+- **RN-19** "Terminar serie" guarda la serie y arranca el descanso en un solo toque. En la última serie planeada, en vez de descanso abre la evaluación de sobrecarga (RN-28).
+- **RN-20** Cualquier serie de hoy se puede corregir o borrar tocándola en la lista del ejercicio. Al borrar, las siguientes se renumeran.
+
+## E. Descanso
+
+- **RN-21** El cronómetro guarda el instante en que empezó y calcula la diferencia: sigue siendo exacto aunque se bloquee el teléfono o se cierre la app.
+- **RN-22** Al tocar "Empezar serie n", el cronómetro para y el descanso se guarda, en segundos, en la serie que lo precedió.
+- **RN-23** No se registra descanso después de la última serie ni entre ejercicios. Si se termina un ejercicio durante un descanso, ese descanso se descarta.
+- **RN-24** Un descanso de más de 30 minutos se considera un olvido y se guarda sin dato.
+
+## F. Sobrecarga progresiva
+
+- **RN-25** Volumen de un ejercicio en una sesión = Σ peso × reps de todas sus series, calculado siempre en kg (RN-42).
+- **RN-26** Hubo sobrecarga si el peso máximo de hoy supera al de la sesión anterior **o** si el volumen de hoy supera al anterior. Igualar no cuenta. Si en ambas sesiones todo fue a peso corporal (volumen 0), se comparan las reps totales.
+- **RN-27** Sin sesión anterior no se evalúa: es la primera vez y queda como referencia.
+- **RN-28** Al terminar la última serie planeada y después de cada serie adicional aparece un pop-up. Si hubo sobrecarga, dice qué criterio se cumplió. Si no, alerta y muestra cuánto volumen falta y cuántas reps se necesitan en una serie adicional. En ambos casos ofrece "Serie adicional" o "Siguiente ejercicio".
+- **RN-29** Reps necesarias en la serie adicional = ⌊(volumen anterior − volumen de hoy) ÷ peso⌋ + 1, con el peso de la última serie. Con 180 kg faltantes y 40 kg salen 5 reps; con 160 kg también 5, porque 4 solo igualarían. A peso corporal: reps anteriores − reps de hoy + 1.
+- **RN-30** "Serie adicional" arranca primero el descanso de la última serie y luego la serie adicional, que queda marcada como adicional.
+- **RN-31** En el listado, un ejercicio terminado aparece en verde ("Completado") si hubo sobrecarga o fue la primera vez, y en ámbar ("Sin sobrecarga") si no. Con menos series de las planeadas lleva además la etiqueta "incompleto".
+- **RN-32** "Ver sobrecarga" despliega la comparación serie a serie (anterior contra hoy, con la diferencia de peso y reps) y los totales de volumen y peso máximo.
+
+## G. Cierres
+
+- **RN-33** "Terminar ejercicio" con series pendientes pide confirmación ("te faltan N series"). Sin ninguna serie, el ejercicio vuelve a pendiente. Un ejercicio terminado se puede reabrir para agregarle series.
+- **RN-34** "Terminar sesión" con ejercicios sin hacer pide confirmación indicando cuántos faltan. Una sesión sin ninguna serie se descarta: no aparece en el calendario ni avanza el ciclo.
+- **RN-35** Al terminar la sesión, la app vuelve al inicio y la fecha de hoy aparece en el calendario con una animación.
+
+## H. Datos y sincronización
+
+- **RN-36** Todo cambio durante la sesión se guarda primero en el teléfono y se envía al servidor en orden. Si falla por red, se reintenta al recuperar conexión, al volver a la app y con espera creciente. El inicio muestra cuántos cambios faltan por sincronizar. Si el servidor rechaza un cambio por inválido, se descarta y queda anotado en Ajustes.
+- **RN-37** El inicio, la rutina y los datos de la sesión anterior se guardan en el teléfono: la app abre y deja entrenar aunque no haya red o el servidor esté despertando.
+- **RN-38** La fecha de una sesión es la fecha local del teléfono al empezarla. Si el servidor recibe una sesión nueva habiendo otra en curso, cierra la anterior: la finaliza si tiene series y la borra si está vacía. Desde Ajustes se exporta todo a JSON y se importa; importar reemplaza todo y pide confirmación.
+
+## I. Unidades (kg y lb)
+
+- **RN-39** Cada peso se registra en kg o en lb con un deslizador **kg | lb** junto al campo. Internamente se guarda en kg con precisión completa, junto con la unidad en que se registró (1 lb = 0.45359237 kg exactos), así nunca se pierde lo que se escribió.
+- **RN-40** Al registrar, debajo del campo se ve la equivalencia en la otra unidad ("≈ 43.1 kg"). Mover el deslizador convierte el número escrito (95 lb → 43.1 kg) y volver a la unidad original lo devuelve exacto (95 lb), sin errores de redondeo. Cada serie guarda su propia unidad, así que se puede cambiar de una serie a otra.
+- **RN-41** Un desplegable ("Como se registró", "En kg", "En lb") decide cómo se ven todos los pesos: sesión anterior, referencia, series de hoy, listado, comparación, pop-up y resumen del calendario. La elección se recuerda y aplica en toda la app. En su unidad original el peso se muestra exacto; convertido, con un decimal. Si un grupo de series mezcla unidades y se ve "como se registró", el resumen va en kg.
+- **RN-42** La regla de sobrecarga (RN-25 a RN-29) compara siempre en kg, así que cambiar de unidad entre sesiones no altera el resultado: 45 lb (20.4 kg) supera a 20 kg. Los valores del pop-up (volumen, faltante y peso de la serie adicional) se muestran en la unidad elegida.

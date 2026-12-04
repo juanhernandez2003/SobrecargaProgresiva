@@ -1,0 +1,120 @@
+package com.juanhernandez.sobrecarga.servicio;
+
+import com.juanhernandez.sobrecarga.api.SesionDtos.CrearSesionRequest;
+import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
+import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
+import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
+import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
+import com.juanhernandez.sobrecarga.modelo.Serie;
+import com.juanhernandez.sobrecarga.modelo.Sesion;
+import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Escritura de sesiones y series. Todas las operaciones son idempotentes porque el teléfono las
+ * reintenta cuando falla la red (RN-36): repetir una petición no duplica ni rompe nada.
+ */
+@Service
+@Transactional
+public class SesionServicio {
+
+    private final SesionRepositorio sesiones;
+    private final SerieRepositorio series;
+    private final DiaRutinaRepositorio dias;
+    private final EjercicioRepositorio ejercicios;
+
+    public SesionServicio(SesionRepositorio sesiones, SerieRepositorio series, DiaRutinaRepositorio dias,
+                          EjercicioRepositorio ejercicios) {
+        this.sesiones = sesiones;
+        this.series = series;
+        this.dias = dias;
+        this.ejercicios = ejercicios;
+    }
+
+    /** Crea la sesión con el id que generó el teléfono. Si ya existe, no hace nada. */
+    public void crear(String id, CrearSesionRequest req) {
+        if (sesiones.existsById(id)) {
+            return;
+        }
+        if (!dias.existsById(req.diaRutinaId())) {
+            throw new NoEncontradoException("Día de rutina no encontrado");
+        }
+        cerrarSesionesEnCurso();
+        sesiones.save(new Sesion(id, req.diaRutinaId(), req.fecha(), req.iniciadaEn()));
+    }
+
+    /** Crea o reemplaza la serie con el id que generó el teléfono (RN-18, RN-22, RN-24). */
+    public SerieDto guardarSerie(String id, GuardarSerieRequest req) {
+        if (!sesiones.existsById(req.sesionId())) {
+            throw new NoEncontradoException("Sesión no encontrada");
+        }
+        if (!ejercicios.existsById(req.ejercicioId())) {
+            throw new NoEncontradoException("Ejercicio no encontrado");
+        }
+        Serie serie = series.findById(id)
+                .orElseGet(() -> new Serie(id, req.sesionId(), req.ejercicioId(), Instant.now()));
+        if (!serie.getSesionId().equals(req.sesionId()) || !serie.getEjercicioId().equals(req.ejercicioId())) {
+            throw new ConflictoException("La serie ya existe en otra sesión o ejercicio");
+        }
+        serie.actualizar(req.numero(), req.peso(), req.reps(),
+                ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad());
+        return SerieDto.de(series.save(serie));
+    }
+
+    /** RN-20: borra la serie y renumera las siguientes del mismo ejercicio. Borrar algo que no existe no falla. */
+    public void borrarSerie(String id) {
+        series.findById(id).ifPresent(serie -> {
+            series.delete(serie);
+            series.flush();
+            series.findBySesionIdAndEjercicioIdOrderByNumeroAsc(serie.getSesionId(), serie.getEjercicioId())
+                    .stream()
+                    .filter(s -> s.getNumero() > serie.getNumero())
+                    .forEach(s -> s.setNumero(s.getNumero() - 1));
+        });
+    }
+
+    /** RN-34: una sesión sin series se descarta en lugar de terminarse. */
+    public FinalizarSesionResponse finalizar(String id, Instant finalizadaEn) {
+        Sesion sesion = sesiones.findById(id).orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
+        if (series.countBySesionId(id) == 0) {
+            sesiones.delete(sesion);
+            return new FinalizarSesionResponse(true);
+        }
+        if (sesion.enCurso()) {
+            sesion.finalizar(finalizadaEn != null ? finalizadaEn : Instant.now());
+        }
+        return new FinalizarSesionResponse(false);
+    }
+
+    public void descartar(String id) {
+        sesiones.findById(id).ifPresent(sesion -> {
+            series.deleteBySesionId(id);
+            sesiones.delete(sesion);
+        });
+    }
+
+    /**
+     * RN-38: solo puede haber una sesión en curso. Las que queden abiertas se cierran: si tienen series se
+     * terminan a la hora de su última serie; si están vacías se borran.
+     */
+    private void cerrarSesionesEnCurso() {
+        for (Sesion abierta : sesiones.findByFinalizadaEnIsNullOrderByIniciadaEnDesc()) {
+            List<Serie> suyas = series.findBySesionIdOrderByNumeroAsc(abierta.getId());
+            if (suyas.isEmpty()) {
+                sesiones.delete(abierta);
+            } else {
+                Instant ultima = suyas.stream().map(Serie::getRegistradaEn).max(Comparator.naturalOrder())
+                        .orElse(Instant.now());
+                abierta.finalizar(ultima);
+            }
+        }
+        sesiones.flush();
+    }
+}

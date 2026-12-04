@@ -1,0 +1,29 @@
+import type { ResumenSesion } from '../api/tipos'
+import { resumenSeries } from '../dominio/formato'
+import { Comparacion } from './Comparacion'
+import { Insignia } from './Insignia'
+import { SelectorVista } from './SelectorVista'
+import { useVista } from '../estado/vista'
+
+/** RN-11: resumen de una sesión terminada, tocando su fecha en el calendario. */
+export function ResumenSesionVista({ resumen }: { resumen: ResumenSesion }) {
+  const vista = useVista()
+  if (resumen.ejercicios.length === 0) return <p className="tenue">Sin series registradas.</p>
+  return (
+    <div className="resumen">
+      <div className="fila-vista">
+        <SelectorVista />
+      </div>
+      {resumen.ejercicios.map((e) => (
+        <article key={e.ejercicioId} className="resumen-ejercicio">
+          <div className="fila-entre">
+            <h3>{e.nombre}</h3>
+            <Insignia resultado={e.evaluacion.resultado} />
+          </div>
+          <p className="tenue">{resumenSeries(e.hoy, vista)}</p>
+          <Comparacion anterior={e.anterior?.series ?? []} hoy={e.hoy} evaluacion={e.evaluacion} vista={vista} />
+        </article>
+      ))}
+    </div>
+  )
+}

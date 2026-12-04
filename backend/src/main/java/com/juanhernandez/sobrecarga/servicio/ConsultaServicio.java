@@ -1,0 +1,166 @@
+package com.juanhernandez.sobrecarga.servicio;
+
+import com.juanhernandez.sobrecarga.api.SesionDtos.AnteriorDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.DiaCalendarioDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.DiaCicloDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.InicioDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.PlanDiaDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.PlanEjercicioDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.ResumenEjercicioDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.ResumenSesionDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.SesionActivaDto;
+import com.juanhernandez.sobrecarga.dominio.CicloRutina;
+import com.juanhernandez.sobrecarga.dominio.CicloRutina.DiaOrden;
+import com.juanhernandez.sobrecarga.dominio.EvaluadorSobrecarga;
+import com.juanhernandez.sobrecarga.dominio.SerieDato;
+import com.juanhernandez.sobrecarga.modelo.DiaRutina;
+import com.juanhernandez.sobrecarga.modelo.Ejercicio;
+import com.juanhernandez.sobrecarga.modelo.EjercicioDia;
+import com.juanhernandez.sobrecarga.modelo.Serie;
+import com.juanhernandez.sobrecarga.modelo.Sesion;
+import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.EjercicioDiaRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Lecturas que arman las pantallas: inicio, calendario, planes y resumen. */
+@Service
+@Transactional(readOnly = true)
+public class ConsultaServicio {
+
+    /** Límite superior para "la sesión anterior a ahora". */
+    private static final Instant SIN_LIMITE = Instant.parse("9999-12-31T00:00:00Z");
+
+    private final DiaRutinaRepositorio dias;
+    private final EjercicioDiaRepositorio ejerciciosDia;
+    private final EjercicioRepositorio ejercicios;
+    private final SesionRepositorio sesiones;
+    private final SerieRepositorio series;
+
+    public ConsultaServicio(DiaRutinaRepositorio dias, EjercicioDiaRepositorio ejerciciosDia,
+                            EjercicioRepositorio ejercicios, SesionRepositorio sesiones, SerieRepositorio series) {
+        this.dias = dias;
+        this.ejerciciosDia = ejerciciosDia;
+        this.ejercicios = ejercicios;
+        this.sesiones = sesiones;
+        this.series = series;
+    }
+
+    /** RN-07, RN-09 y RN-10. */
+    public InicioDto inicio() {
+        List<DiaRutina> activos = dias.findByActivoTrueOrderByOrdenAsc();
+        List<DiaCicloDto> ciclo = new ArrayList<>();
+        for (int i = 0; i < activos.size(); i++) {
+            ciclo.add(new DiaCicloDto(activos.get(i).getId(), i + 1, activos.get(i).getNombre()));
+        }
+
+        Integer ordenUltimo = sesiones.findFirstByFinalizadaEnIsNotNullOrderByIniciadaEnDesc()
+                .flatMap(s -> dias.findById(s.getDiaRutinaId()))
+                .map(DiaRutina::getOrden)
+                .orElse(null);
+        String sugerido = CicloRutina.diaSugerido(
+                activos.stream().map(d -> new DiaOrden(d.getId(), d.getOrden())).toList(), ordenUltimo)
+                .orElse(null);
+
+        SesionActivaDto activa = sesiones.findByFinalizadaEnIsNullOrderByIniciadaEnDesc().stream()
+                .findFirst()
+                .map(s -> new SesionActivaDto(s.getId(), s.getDiaRutinaId(), s.getFecha(), s.getIniciadaEn(),
+                        series.findBySesionIdOrderByNumeroAsc(s.getId()).stream().map(SerieDto::de).toList()))
+                .orElse(null);
+
+        LocalDate primera = sesiones.findFirstByFinalizadaEnIsNotNullOrderByFechaAsc().map(Sesion::getFecha)
+                .orElse(null);
+
+        return new InicioDto(ciclo, sugerido, activa, primera);
+    }
+
+    /** RN-10: sesiones terminadas entre dos fechas, inclusive. */
+    public List<DiaCalendarioDto> calendario(LocalDate desde, LocalDate hasta) {
+        Map<String, String> nombres = dias.findAll().stream()
+                .collect(Collectors.toMap(DiaRutina::getId, DiaRutina::getNombre));
+        return sesiones.findByFinalizadaEnIsNotNullAndFechaBetweenOrderByFechaAscIniciadaEnAsc(desde, hasta).stream()
+                .map(s -> new DiaCalendarioDto(s.getFecha(), s.getId(), s.getDiaRutinaId(),
+                        nombres.getOrDefault(s.getDiaRutinaId(), "?")))
+                .toList();
+    }
+
+    /** RN-12 a RN-14: para cada día activo, sus ejercicios con la sesión anterior de cada uno. */
+    public List<PlanDiaDto> planes() {
+        Map<String, String> nombres = nombresEjercicios();
+        return dias.findByActivoTrueOrderByOrdenAsc().stream()
+                .map(dia -> new PlanDiaDto(dia.getId(), ejerciciosDia.findByDiaIdOrderByOrdenAsc(dia.getId()).stream()
+                        .map(e -> plan(e, nombres))
+                        .toList()))
+                .toList();
+    }
+
+    /** RN-11 y RN-32: el resumen de una sesión con la comparación de cada ejercicio. */
+    public ResumenSesionDto resumen(String sesionId) {
+        Sesion sesion = sesiones.findById(sesionId)
+                .orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
+        Map<String, String> nombres = nombresEjercicios();
+        String diaNombre = dias.findById(sesion.getDiaRutinaId()).map(DiaRutina::getNombre).orElse("?");
+
+        // Agrupa las series de hoy por ejercicio, en el orden configurado del día (los demás al final).
+        Map<String, Integer> ordenEnDia = new HashMap<>();
+        ejerciciosDia.findByDiaIdOrderByOrdenAsc(sesion.getDiaRutinaId())
+                .forEach(e -> ordenEnDia.put(e.getEjercicioId(), e.getOrden()));
+        Map<String, List<Serie>> porEjercicio = series.findBySesionIdOrderByNumeroAsc(sesionId).stream()
+                .collect(Collectors.groupingBy(Serie::getEjercicioId, LinkedHashMap::new, Collectors.toList()));
+
+        List<ResumenEjercicioDto> lista = porEjercicio.entrySet().stream()
+                .sorted(Comparator.comparing((Map.Entry<String, List<Serie>> en) ->
+                        ordenEnDia.getOrDefault(en.getKey(), Integer.MAX_VALUE)))
+                .map(en -> {
+                    AnteriorDto anterior = anterior(sesion.getDiaRutinaId(), en.getKey(), sesion.getIniciadaEn());
+                    List<SerieDto> hoy = en.getValue().stream().map(SerieDto::de).toList();
+                    return new ResumenEjercicioDto(en.getKey(), nombres.getOrDefault(en.getKey(), "?"), hoy, anterior,
+                            EvaluadorSobrecarga.evaluar(datos(anterior == null ? List.of() : anterior.series()),
+                                    datos(hoy)));
+                })
+                .toList();
+
+        return new ResumenSesionDto(sesion.getId(), sesion.getDiaRutinaId(), diaNombre, sesion.getFecha(),
+                sesion.getIniciadaEn(), sesion.getFinalizadaEn(), lista);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    private PlanEjercicioDto plan(EjercicioDia e, Map<String, String> nombres) {
+        return new PlanEjercicioDto(e.getEjercicioId(), nombres.getOrDefault(e.getEjercicioId(), "?"), e.getOrden(),
+                e.getSeriesObjetivo(), e.getRepsMin(), e.getRepsMax(), e.getPesoBase(), e.getUnidad(),
+                anterior(e.getDiaId(), e.getEjercicioId(), SIN_LIMITE));
+    }
+
+    /** RN-12: última sesión terminada del mismo día de rutina, antes de {@code antes}, que incluya el ejercicio. */
+    private AnteriorDto anterior(String diaId, String ejercicioId, Instant antes) {
+        return sesiones.anterioresConEjercicio(diaId, ejercicioId, antes, PageRequest.of(0, 1)).stream()
+                .findFirst()
+                .map(s -> new AnteriorDto(s.getId(), s.getFecha(),
+                        series.findBySesionIdAndEjercicioIdOrderByNumeroAsc(s.getId(), ejercicioId).stream()
+                                .map(SerieDto::de).toList()))
+                .orElse(null);
+    }
+
+    private Map<String, String> nombresEjercicios() {
+        return ejercicios.findAll().stream().collect(Collectors.toMap(Ejercicio::getId, Ejercicio::getNombre));
+    }
+
+    private static List<SerieDato> datos(List<SerieDto> lista) {
+        return lista.stream().map(s -> new SerieDato(s.peso(), s.reps())).toList();
+    }
+}
