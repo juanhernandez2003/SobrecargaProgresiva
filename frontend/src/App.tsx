@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EVENTO_NO_AUTORIZADO, guardarClave, obtenerClave } from './api/cliente'
-import { Avisos } from './componentes/Aviso'
+import { avisar, Avisos } from './componentes/Aviso'
+import { duracionEntreno } from './dominio/formato'
 import { procesar } from './estado/cola'
 import { sesionActual, type UltimaFinalizada } from './estado/sesion'
 import { Ajustes } from './pantallas/Ajustes'
@@ -38,6 +39,8 @@ export default function App() {
   function terminada(ultima: UltimaFinalizada | null) {
     setResaltar(ultima?.fecha ?? null) // RN-35
     setPantalla('inicio')
+    // RN-53: al terminar, cuánto duró el entreno
+    if (ultima?.entrenoSeg != null) avisar(`Sesión guardada · ${duracionEntreno(ultima.entrenoSeg)} de entreno`)
   }
 
   if (pidiendoClave) {

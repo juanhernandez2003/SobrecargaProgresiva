@@ -31,11 +31,13 @@ export function pesoEnKg(v: ValorPeso): number | null {
 
 /** RN-39 y RN-40: deslizador kg | lb sobre el campo, y la equivalencia en la otra unidad debajo. */
 export function CampoPeso({
-  valor, onCambio, etiqueta = 'Peso',
+  valor, onCambio, etiqueta = 'Peso', pasos = { KG: 2.5, LB: 5 },
 }: {
   valor: ValorPeso
   onCambio: (v: ValorPeso) => void
   etiqueta?: string
+  /** Cuánto mueven −/+ en cada unidad. Por defecto, discos de 2.5 kg o 5 lb. */
+  pasos?: Record<Unidad, number>
 }) {
   const pesoKg = pesoEnKg(valor)
 
@@ -74,7 +76,7 @@ export function CampoPeso({
         accesorio={deslizador}
         valor={valor.texto}
         onCambio={(texto) => onCambio({ ...valor, texto, kgExacto: null })}
-        paso={valor.unidad === 'LB' ? 5 : 2.5}
+        paso={pasos[valor.unidad]}
         min={0}
         max={valor.unidad === 'LB' ? 2204 : PESO_MAX_KG}
         decimal

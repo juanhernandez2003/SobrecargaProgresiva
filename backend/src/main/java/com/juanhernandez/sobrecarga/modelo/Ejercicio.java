@@ -28,6 +28,10 @@ public class Ejercicio {
     @Column(length = 6)
     private Medida medida;
 
+    /** RN-50: se registra por lado (izquierdo y derecho). Null en filas antiguas = no. */
+    @Column
+    private Boolean unilateral;
+
     protected Ejercicio() {
     }
 
@@ -52,6 +56,14 @@ public class Ejercicio {
 
     public Medida getMedida() {
         return Medida.oReps(medida);
+    }
+
+    public boolean isUnilateral() {
+        return Boolean.TRUE.equals(unilateral);
+    }
+
+    public void cambiarUnilateral(boolean unilateral) {
+        this.unilateral = unilateral;
     }
 
     public void cambiarMedida(Medida medida) {

@@ -6,6 +6,7 @@ import { avisar } from '../componentes/Aviso'
 import { EstadoSync } from '../componentes/EstadoSync'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
+import { PesoCorporal } from '../componentes/PesoCorporal'
 import { ResumenSesionVista } from '../componentes/ResumenSesionVista'
 import { colorDia, fechaCorta } from '../dominio/formato'
 import { pendientes } from '../estado/cola'
@@ -223,6 +224,9 @@ export function Inicio({
         onTocar={(d) => void abrirResumen(d)}
       />
       {abriendoResumen && <p className="tenue centrado">Cargando resumen…</p>}
+
+      {/* RN-54 y RN-55 */}
+      <PesoCorporal haySesion={!!sesion} />
 
       <Hoja abierta={eligiendo} onCerrar={() => setEligiendo(false)} titulo="¿Qué día toca?">
         <div className="lista-opciones">

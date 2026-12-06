@@ -61,7 +61,8 @@ public class RutinaServicio {
                         Ejercicio ej = catalogo.get(e.getEjercicioId());
                         return new EjercicioDiaDto(e.getId(), e.getEjercicioId(), ej == null ? "?" : ej.getNombre(),
                                 e.getOrden(), e.getSeriesObjetivo(), e.getRepsMin(), e.getRepsMax(), e.getPesoBase(),
-                                e.getUnidad(), ej == null ? Medida.REPS : ej.getMedida());
+                                e.getUnidad(), ej == null ? Medida.REPS : ej.getMedida(),
+                                ej != null && ej.isUnilateral());
                     })
                     .toList();
             resultado.add(new DiaDto(dia.getId(), i + 1, dia.getNombre(), lista));
@@ -119,6 +120,9 @@ public class RutinaServicio {
             throw new ConflictoException("\"" + ejercicio.getNombre() + "\" ya está en este día");
         }
         aplicarMedida(ejercicio, medida);
+        if (req.unilateral() != null) {
+            ejercicio.cambiarUnilateral(req.unilateral());
+        }
         for (DiaRutina d : gemelos(dia)) {
             if (!ejerciciosDia.existsByDiaIdAndEjercicioId(d.getId(), ejercicio.getId())) {
                 ejerciciosDia.save(new EjercicioDia(UUID.randomUUID().toString(), d.getId(), ejercicio.getId(),
@@ -154,6 +158,10 @@ public class RutinaServicio {
             ejercicio.renombrar(limpio, clave);
         }
         aplicarMedida(ejercicio, medida);
+        // RN-50: se puede cambiar en cualquier momento; las series ya guardadas quedan como se registraron.
+        if (req.unilateral() != null) {
+            ejercicio.cambiarUnilateral(req.unilateral());
+        }
 
         DiaRutina dia = dias.findById(config.getDiaId())
                 .orElseThrow(() -> new NoEncontradoException("Día de rutina no encontrado"));

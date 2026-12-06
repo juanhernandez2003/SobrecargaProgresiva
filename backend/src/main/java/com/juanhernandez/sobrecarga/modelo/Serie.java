@@ -61,6 +61,17 @@ public class Serie {
     @Column(name = "registrada_en", nullable = false)
     private Instant registradaEn;
 
+    /** RN-50: lado izquierdo de una serie unilateral (peso en kg). Null en una serie normal. */
+    @Column(name = "peso_izq")
+    private Double pesoIzq;
+
+    @Column(name = "reps_izq")
+    private Integer repsIzq;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "unidad_izq", length = 2)
+    private Unidad unidadIzq;
+
     /** Bajadas del dropset, en orden (RN-47). Vacía en una serie normal. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "serie_drop", joinColumns = @JoinColumn(name = "serie_id"))
@@ -78,7 +89,10 @@ public class Serie {
     }
 
     public void actualizar(int numero, double peso, int reps, Integer descansoSeg, boolean adicional, Unidad unidad,
-                           List<DropSerie> drops) {
+                           List<DropSerie> drops, LadoSerie izquierda) {
+        this.pesoIzq = izquierda == null ? null : izquierda.peso();
+        this.repsIzq = izquierda == null ? null : izquierda.reps();
+        this.unidadIzq = izquierda == null ? null : Unidad.oKg(izquierda.unidad());
         this.drops.clear();
         if (drops != null) {
             this.drops.addAll(drops);
@@ -133,6 +147,11 @@ public class Serie {
 
     public Instant getRegistradaEn() {
         return registradaEn;
+    }
+
+    /** RN-50: null si la serie no es unilateral. */
+    public LadoSerie getIzquierda() {
+        return pesoIzq == null || repsIzq == null ? null : new LadoSerie(pesoIzq, repsIzq, Unidad.oKg(unidadIzq));
     }
 
     public List<DropSerie> getDrops() {

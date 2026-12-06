@@ -34,6 +34,14 @@ public class Sesion {
     @Column(name = "finalizada_en")
     private Instant finalizadaEn;
 
+    /** RN-53: cuando se tocó "Empezar" en el primer ejercicio. */
+    @Column(name = "entreno_inicio")
+    private Instant entrenoInicio;
+
+    /** RN-53: cuando se terminó el último ejercicio. */
+    @Column(name = "entreno_fin")
+    private Instant entrenoFin;
+
     protected Sesion() {
     }
 
@@ -67,6 +75,21 @@ public class Sesion {
 
     public Instant getFinalizadaEn() {
         return finalizadaEn;
+    }
+
+    public Instant getEntrenoInicio() {
+        return entrenoInicio;
+    }
+
+    public Instant getEntrenoFin() {
+        return entrenoFin;
+    }
+
+    /** RN-53: solo se guarda un intervalo válido (inicio antes del fin); si no, queda sin dato. */
+    public void registrarEntreno(Instant inicio, Instant fin) {
+        boolean valido = inicio != null && fin != null && !fin.isBefore(inicio);
+        this.entrenoInicio = valido ? inicio : null;
+        this.entrenoFin = valido ? fin : null;
     }
 
     public boolean enCurso() {

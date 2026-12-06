@@ -25,7 +25,7 @@ public final class EvaluadorSobrecarga {
         // RN-27: sin sesión anterior no hay contra qué comparar.
         if (anterior == null || anterior.isEmpty()) {
             return new Evaluacion(ResultadoSobrecarga.PRIMERA_VEZ, 0, volHoy, 0, maxHoy, 0, repsHoy,
-                    false, false, false, 0, null, null);
+                    false, false, false, 0, null, null, false);
         }
 
         double volAnt = redondear(volumen(anterior));
@@ -41,19 +41,24 @@ public final class EvaluadorSobrecarga {
         double faltante = 0;
         Integer repsNecesarias = null;
         Double pesoReferencia = null;
+        SerieDato ultima = deHoy.isEmpty() ? null : deHoy.get(deHoy.size() - 1);
+        boolean porLado = ultima != null && ultima.unilateral();
 
         if (!lograda) {
             if (comparaPorReps) {
-                // RN-29 a peso corporal: superar las reps totales por una.
-                repsNecesarias = repsAnt - repsHoy + 1;
+                // RN-29 a peso corporal: superar las reps totales por una. RN-51: repartidas entre los dos lados.
+                int faltan = repsAnt - repsHoy + 1;
+                repsNecesarias = porLado ? (faltan + 1) / 2 : faltan;
                 pesoReferencia = 0.0;
             } else {
                 faltante = redondear(volAnt - volHoy);
-                double peso = deHoy.isEmpty() ? 0 : deHoy.get(deHoy.size() - 1).peso();
+                // RN-51: en una serie unilateral, cada rep por lado mueve el peso de los dos lados.
+                double peso = ultima == null ? 0
+                        : ultima.peso() + (porLado ? ultima.izquierda().peso() : 0);
                 if (peso > EPS) {
                     // RN-29: floor(faltante / peso) + 1. Igualar no cuenta, por eso el +1.
                     repsNecesarias = (int) Math.floor(faltante / peso + EPS) + 1;
-                    pesoReferencia = peso;
+                    pesoReferencia = ultima.peso();
                 }
             }
         }
@@ -61,7 +66,7 @@ public final class EvaluadorSobrecarga {
         return new Evaluacion(
                 lograda ? ResultadoSobrecarga.LOGRADA : ResultadoSobrecarga.NO_LOGRADA,
                 volAnt, volHoy, maxAnt, maxHoy, repsAnt, repsHoy,
-                superoPeso, superoVolumen, comparaPorReps, faltante, repsNecesarias, pesoReferencia);
+                superoPeso, superoVolumen, comparaPorReps, faltante, repsNecesarias, pesoReferencia, porLado);
     }
 
     static double volumen(List<SerieDato> series) {
@@ -69,7 +74,7 @@ public final class EvaluadorSobrecarga {
     }
 
     static double pesoMaximo(List<SerieDato> series) {
-        return series.stream().mapToDouble(SerieDato::peso).max().orElse(0);
+        return series.stream().mapToDouble(SerieDato::pesoMaximo).max().orElse(0);
     }
 
     static int repsTotales(List<SerieDato> series) {

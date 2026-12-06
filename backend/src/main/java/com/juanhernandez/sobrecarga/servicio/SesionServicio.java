@@ -2,6 +2,8 @@ package com.juanhernandez.sobrecarga.servicio;
 
 import com.juanhernandez.sobrecarga.api.SesionDtos.CrearSesionRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.DropDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionRequest;
+import com.juanhernandez.sobrecarga.api.SesionDtos.LadoDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
 import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
@@ -9,6 +11,7 @@ import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
 import com.juanhernandez.sobrecarga.modelo.DropSerie;
 import com.juanhernandez.sobrecarga.modelo.Ejercicio;
+import com.juanhernandez.sobrecarga.modelo.LadoSerie;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
@@ -68,14 +71,32 @@ public class SesionServicio {
                     + (medida == Medida.TIEMPO ? " segundos" : " reps") + " por serie");
         }
         List<DropSerie> drops = validarDrops(req, medida);
+        LadoSerie izquierda = validarIzquierda(req, medida);
         Serie serie = series.findById(id)
                 .orElseGet(() -> new Serie(id, req.sesionId(), req.ejercicioId(), Instant.now()));
         if (!serie.getSesionId().equals(req.sesionId()) || !serie.getEjercicioId().equals(req.ejercicioId())) {
             throw new ConflictoException("La serie ya existe en otra sesión o ejercicio");
         }
         serie.actualizar(req.numero(), req.peso(), req.reps(),
-                ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad(), drops);
+                ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad(), drops,
+                izquierda);
         return SerieDto.de(series.save(serie));
+    }
+
+    /** RN-50: el lado izquierdo de una serie unilateral, con los mismos límites que la serie; no lleva dropset. */
+    private static LadoSerie validarIzquierda(GuardarSerieRequest req, Medida medida) {
+        LadoDto lado = req.izquierda();
+        if (lado == null) {
+            return null;
+        }
+        if (req.drops() != null && !req.drops().isEmpty()) {
+            throw new SolicitudInvalidaException("Los dropsets no se combinan con series unilaterales");
+        }
+        if (lado.reps() > medida.maxRegistro()) {
+            throw new SolicitudInvalidaException("Máximo " + medida.maxRegistro()
+                    + (medida == Medida.TIEMPO ? " segundos" : " reps") + " por serie");
+        }
+        return new LadoSerie(lado.peso(), lado.reps(), lado.unidad());
     }
 
     /** RN-47: el dropset es solo para ejercicios por repeticiones y cada bajada lleva menos peso que la anterior. */
@@ -110,7 +131,8 @@ public class SesionServicio {
     }
 
     /** RN-34: una sesión sin series se descarta en lugar de terminarse. */
-    public FinalizarSesionResponse finalizar(String id, Instant finalizadaEn) {
+    public FinalizarSesionResponse finalizar(String id, FinalizarSesionRequest req) {
+        Instant finalizadaEn = req == null ? null : req.finalizadaEn();
         Sesion sesion = sesiones.findById(id).orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
         if (series.countBySesionId(id) == 0) {
             sesiones.delete(sesion);
@@ -118,6 +140,10 @@ public class SesionServicio {
         }
         if (sesion.enCurso()) {
             sesion.finalizar(finalizadaEn != null ? finalizadaEn : Instant.now());
+        }
+        // RN-53: el tiempo de entreno llega con el cierre; si se reenvía, se actualiza.
+        if (req != null && req.entrenoInicio() != null) {
+            sesion.registrarEntreno(req.entrenoInicio(), req.entrenoFin());
         }
         return new FinalizarSesionResponse(false);
     }

@@ -144,4 +144,44 @@ class EvaluadorSobrecargaTest {
         assertEquals(36, e.repsHoy());
         assertEquals(40, e.pesoMaxHoy(), 1e-9);
     }
+
+    private static SerieDato uni(double pesoDer, int repsDer, double pesoIzq, int repsIzq) {
+        return new SerieDato(pesoDer, repsDer, List.of(), new SerieDato(pesoIzq, repsIzq));
+    }
+
+    @Test
+    void unilateralSumaLosDosLadosYElPesoMaximoEsElMayor() {
+        // RN-51: 3 × (D 10×10, I 10×10) = 600; hoy el izquierdo subió a 12 kg aunque con menos reps
+        List<SerieDato> anterior = List.of(uni(10, 10, 10, 10), uni(10, 10, 10, 10), uni(10, 10, 10, 10));
+        List<SerieDato> hoy = List.of(uni(10, 10, 12, 8), uni(10, 10, 12, 8), uni(10, 10, 12, 8));
+        Evaluacion e = EvaluadorSobrecarga.evaluar(anterior, hoy);
+        assertEquals(ResultadoSobrecarga.LOGRADA, e.resultado());
+        assertTrue(e.superoPeso());
+        assertFalse(e.superoVolumen());
+        assertEquals(588, e.volumenHoy(), 1e-9);
+        assertEquals(12, e.pesoMaxHoy(), 1e-9);
+        assertEquals(54, e.repsHoy());
+    }
+
+    @Test
+    void unilateralCalculaLasRepsNecesariasPorLado() {
+        // RN-51: faltan 200 kg; una serie adicional mueve 10 + 10 kg por rep de cada lado → floor(200/20)+1 = 11
+        List<SerieDato> anterior = List.of(uni(10, 10, 10, 10), uni(10, 10, 10, 10), uni(10, 10, 10, 10));
+        Evaluacion e = EvaluadorSobrecarga.evaluar(anterior, List.of(uni(10, 10, 10, 10), uni(10, 10, 10, 10)));
+        assertEquals(ResultadoSobrecarga.NO_LOGRADA, e.resultado());
+        assertTrue(e.porLado());
+        assertEquals(200, e.volumenFaltante(), 1e-9);
+        assertEquals(11, e.repsNecesarias());
+        assertEquals(10, e.pesoReferencia(), 1e-9);
+    }
+
+    @Test
+    void unilateralAPesoCorporalRepartelasRepsEntreLosLados() {
+        // 3 × (D 10, I 10) = 60 reps; hoy 50 → faltan 11 → 6 por lado
+        List<SerieDato> anterior = List.of(uni(0, 10, 0, 10), uni(0, 10, 0, 10), uni(0, 10, 0, 10));
+        List<SerieDato> hoy = List.of(uni(0, 10, 0, 10), uni(0, 10, 0, 10), uni(0, 5, 0, 5));
+        Evaluacion e = EvaluadorSobrecarga.evaluar(anterior, hoy);
+        assertTrue(e.comparaPorReps());
+        assertEquals(6, e.repsNecesarias());
+    }
 }

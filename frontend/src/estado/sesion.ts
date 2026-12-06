@@ -1,7 +1,7 @@
 // Sesión en curso. Vive en el teléfono (RN-36, RN-37): cada acción actualiza el estado local al instante,
 // lo guarda en localStorage y encola el cambio para el servidor.
 import { useSyncExternalStore } from 'react'
-import type { DiaCiclo, DropDto, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
+import type { DiaCiclo, DropDto, LadoDto, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
 import { hoyIso, uuid } from '../dominio/formato'
 import { guardar, leer } from './almacen'
 import { encolar } from './cola'
@@ -28,6 +28,10 @@ export interface SesionLocal {
   series: SerieDto[]
   terminados: string[]
   actual: EjercicioActual | null
+  /** RN-53: ms del primer "Empezar" de un ejercicio. */
+  entrenoInicio?: number | null
+  /** RN-53: ms en que se terminó el último ejercicio. */
+  entrenoFin?: number | null
 }
 
 /** Lo último terminado en este teléfono, para el calendario y el día sugerido mientras se sincroniza. */
@@ -37,6 +41,8 @@ export interface UltimaFinalizada {
   diaRutinaId: string
   diaNombre: string
   finalizadaEn: number
+  /** RN-53: duración del entreno en segundos, si se empezó algún ejercicio. */
+  entrenoSeg?: number | null
 }
 
 /** RN-24 */
@@ -76,6 +82,21 @@ export function seriesDe(s: SesionLocal, ejercicioId: string): SerieDto[] {
   return s.series.filter((x) => x.ejercicioId === ejercicioId).sort((a, b) => a.numero - b.numero)
 }
 
+/** RN-53: hay un ejercicio en marcha (no solo abierto en su pantalla previa). */
+export function hayEjercicioEnCurso(s: SesionLocal): boolean {
+  return !!s.actual && s.actual.fase !== 'previa'
+}
+
+/**
+ * RN-53: segundos de entreno, del primer "Empezar" de un ejercicio al final del último; corre mientras haya un
+ * ejercicio en marcha o ninguno se haya terminado. Null si aún no se empezó ninguno.
+ */
+export function segundosEntreno(s: SesionLocal, ahora = Date.now()): number | null {
+  if (!s.entrenoInicio) return null
+  const corriendo = hayEjercicioEnCurso(s) || !s.entrenoFin
+  return Math.max(0, ((corriendo ? ahora : s.entrenoFin!) - s.entrenoInicio) / 1000)
+}
+
 export type EstadoEjercicio = 'pendiente' | 'en_curso' | 'terminado'
 
 export function estadoEjercicio(s: SesionLocal, ejercicioId: string): EstadoEjercicio {
@@ -92,6 +113,7 @@ function cuerpoSerie(x: SerieDto) {
     sesionId: x.sesionId, ejercicioId: x.ejercicioId, numero: x.numero, peso: x.peso, reps: x.reps,
     descansoSeg: x.descansoSeg, adicional: x.adicional, unidad: x.unidad ?? 'KG',
     drops: (x.drops ?? []).map((d) => ({ peso: d.peso, reps: d.reps, unidad: d.unidad ?? 'KG' })),
+    izquierda: x.izquierda ? { peso: x.izquierda.peso, reps: x.izquierda.reps, unidad: x.izquierda.unidad ?? 'KG' } : null,
   }
 }
 
@@ -135,14 +157,18 @@ export function abrirEjercicio(ejercicioId: string): void {
 
 export function empezarSeries(): void {
   if (!estado?.actual) return
-  cambiar({ ...estado, actual: { ...estado.actual, fase: 'serie' } })
+  // RN-53: el primer "Empezar" arranca el tiempo de entreno
+  cambiar({ ...estado, entrenoInicio: estado.entrenoInicio ?? Date.now(), actual: { ...estado.actual, fase: 'serie' } })
 }
 
 /**
  * RN-19: guarda la serie y arranca el descanso en un toque; en la última planeada pasa a evaluación.
  * RN-39: `pesoKg` siempre en kg; `unidad` es la unidad en que se registró. RN-47: `drops` = bajadas del dropset.
+ * RN-50: en una serie unilateral, peso/reps/unidad son del lado derecho e `izquierda` el otro lado.
  */
-export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = []): void {
+export function registrarSerie(
+  pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = [], izquierda: LadoDto | null = null,
+): void {
   if (!estado?.actual) return
   const p = estado.plan.find((x) => x.ejercicioId === estado!.actual!.ejercicioId)
   if (!p) return
@@ -150,7 +176,7 @@ export function registrarSerie(pesoKg: number, reps: number, unidad: Unidad, dro
   const numero = hechas.length + 1
   const serie: SerieDto = {
     id: uuid(), sesionId: estado.id, ejercicioId: p.ejercicioId, numero, peso: pesoKg, reps, descansoSeg: null,
-    adicional: numero > planeadas(p), unidad, drops,
+    adicional: numero > planeadas(p), unidad, drops, izquierda,
   }
   const ultimaPlaneadaOMas = numero >= planeadas(p)
   cambiar({
@@ -199,6 +225,8 @@ export function terminarEjercicio(): void {
   cambiar({
     ...estado,
     terminados: conSeries ? [...estado.terminados.filter((e) => e !== id), id] : estado.terminados,
+    // RN-53: terminar un ejercicio con series marca el final del entreno (hasta que se termine otro)
+    entrenoFin: conSeries ? Date.now() : estado.entrenoFin ?? null,
     actual: null,
   })
 }
@@ -210,9 +238,11 @@ export function volverALista(): void {
 }
 
 /** RN-20 (y RN-47: también se corrigen, agregan o quitan bajadas del dropset). */
-export function editarSerie(id: string, pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = []): void {
+export function editarSerie(
+  id: string, pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = [], izquierda: LadoDto | null = null,
+): void {
   if (!estado) return
-  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad, drops } : x))
+  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad, drops, izquierda } : x))
   cambiar({ ...estado, series })
   const s = series.find((x) => x.id === id)
   if (s) enviarSerie(s, `Corregir serie ${s.numero}`)
@@ -240,14 +270,20 @@ export function borrarSerie(id: string): void {
 export function finalizarSesion(): UltimaFinalizada | null {
   if (!estado) return null
   const s = estado
+  const ahora = Date.now()
+  // RN-53: si al terminar la sesión hay un ejercicio en marcha (o ninguno se terminó), el entreno acaba ahora
+  const fin = s.entrenoInicio ? (hayEjercicioEnCurso(s) || !s.entrenoFin ? ahora : s.entrenoFin) : null
+  const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null)
   encolar({
-    metodo: 'POST', ruta: `/api/sesiones/${s.id}/finalizar`, cuerpo: { finalizadaEn: new Date().toISOString() },
+    metodo: 'POST', ruta: `/api/sesiones/${s.id}/finalizar`,
+    cuerpo: { finalizadaEn: iso(ahora), entrenoInicio: iso(s.entrenoInicio), entrenoFin: iso(fin) },
     descripcion: `Terminar sesión ${s.diaNombre}`,
   })
   cambiar(null)
   if (s.series.length === 0) return null
   const ultima: UltimaFinalizada = {
-    sesionId: s.id, fecha: s.fecha, diaRutinaId: s.diaRutinaId, diaNombre: s.diaNombre, finalizadaEn: Date.now(),
+    sesionId: s.id, fecha: s.fecha, diaRutinaId: s.diaRutinaId, diaNombre: s.diaNombre, finalizadaEn: ahora,
+    entrenoSeg: s.entrenoInicio && fin ? Math.round((fin - s.entrenoInicio) / 1000) : null,
   }
   guardar('ultimaFinalizada', ultima)
   return ultima

@@ -14,11 +14,13 @@ public record RespaldoDto(
         List<DiaR> dias,
         List<EjercicioDiaR> ejerciciosDia,
         List<SesionR> sesiones,
-        List<SerieR> series) {
+        List<SerieR> series,
+        List<PesoCorporalR> pesosCorporales) {
 
     public static final int VERSION_ACTUAL = 1;
 
-    public record EjercicioR(String id, String nombre, Medida medida) {
+    /** `unilateral` (RN-50) es null en respaldos antiguos. */
+    public record EjercicioR(String id, String nombre, Medida medida, Boolean unilateral) {
     }
 
     public record DiaR(String id, int orden, String nombre, boolean activo) {
@@ -28,15 +30,21 @@ public record RespaldoDto(
                                 int repsMin, int repsMax, double pesoBase, Unidad unidad) {
     }
 
-    public record SesionR(String id, String diaRutinaId, LocalDate fecha, Instant iniciadaEn, Instant finalizadaEn) {
+    /** `entrenoInicio`/`entrenoFin` (RN-53) son null en respaldos antiguos. */
+    public record SesionR(String id, String diaRutinaId, LocalDate fecha, Instant iniciadaEn, Instant finalizadaEn,
+                          Instant entrenoInicio, Instant entrenoFin) {
     }
 
     public record SerieR(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
                          Integer descansoSeg, boolean adicional, Instant registradaEn, Unidad unidad,
-                         List<DropR> drops) {
+                         List<DropR> drops, DropR izquierda) {
     }
 
-    /** RN-47. Respaldos antiguos no traen `drops`: se importan como series normales. */
+    /** RN-54. Null en respaldos antiguos. */
+    public record PesoCorporalR(LocalDate fecha, double peso, Unidad unidad, Instant registradoEn) {
+    }
+
+    /** RN-47 (y RN-50 para el lado izquierdo). Respaldos antiguos no los traen: se importan como series normales. */
     public record DropR(double peso, int reps, Unidad unidad) {
     }
 }

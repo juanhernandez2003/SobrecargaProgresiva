@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-49 reglas en 12 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+55 reglas en 15 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -86,3 +86,18 @@
 - **RN-47** En una serie de un ejercicio por repeticiones, debajo de las reps está "+ Añadir dropset": agrega una bajada con su propio peso (con el deslizador kg | lb) y las reps que salieron, hecha justo después de la serie y sin descanso. Se pueden encadenar hasta 5 bajadas, y cada una debe llevar menos peso que la anterior (o que la serie, si es la primera); si no, la app lo marca y no deja guardar. Sin peso (peso corporal) no se ofrece. Las bajadas son parte de la serie: no cuentan como serie adicional, el descanso empieza después de la última bajada, y al tocar la serie se pueden corregir, agregar o quitar.
 - **RN-48** Las bajadas suman al volumen (peso × reps) y a las reps totales de la serie, pero no al peso máximo. La serie adicional del pop-up se calcula con el peso de la serie, no el de la bajada. En los textos van seguidas de la serie, en la misma unidad: "100 lb × 10 → 80 × 8 → 60 × 6". El resumen dice cuántas series llevaron dropset ("· 1 dropset") y la comparación serie a serie muestra el cambio en reps de dropset ("−14 drop").
 - **RN-49** Al añadir la bajada k de la serie n, el peso viene precargado con la bajada k de la serie n de la sesión anterior, y sus reps se muestran como guía. Si no existe (o no es menor que el peso previo), se sugiere un 20 % menos que el peso previo, redondeado hacia abajo al paso (2.5 kg o 5 lb): 100 lb → 80 lb, 40 kg → 30 kg.
+
+## M. Ejercicios unilaterales
+
+- **RN-50** Un ejercicio se puede marcar como Unilateral en Rutina (interruptor debajo del formato). Es del ejercicio en todo el catálogo, así que va igual en los días gemelos (RN-43). Cada serie se registra con dos lados, Izquierda y Derecha, cada uno con su peso (con el deslizador kg | lb) y sus reps o su tiempo; los dos son obligatorios. Una serie unilateral no lleva dropset. Se puede activar o desactivar en cualquier momento: las series ya guardadas quedan como se registraron, y una serie guardada con dos lados se corrige con dos lados.
+- **RN-51** En la regla de sobrecarga, el volumen y las reps totales suman los dos lados, y el peso máximo es el mayor de los dos. La serie adicional del pop-up se calcula por lado: reps por lado = ⌊faltante ÷ (peso izquierdo + peso derecho)⌋ + 1, con los pesos de la última serie ("Con 20 lb en cada lado necesitas 8 reps por lado"). Sin peso, las reps que faltan se reparten entre los dos lados, redondeando hacia arriba. La comparación serie a serie compara el peso mayor y las reps de los dos lados juntos.
+- **RN-52** Cada lado se precarga con el peso de ese mismo lado en la serie n de la sesión anterior (si esa serie fue de un solo lado, con su peso), y sus reps se muestran como guía. Al registrar, el peso de la derecha copia el de la izquierda hasta que lo cambies. Con el mismo peso en los dos lados la serie se muestra "20 lb × I 12 · D 10"; con pesos distintos, "I 20 lb × 12 · D 25 lb × 8". El resumen dice "reps por lado".
+
+## N. Tiempo de entreno
+
+- **RN-53** El tiempo de entreno va desde que tocas "Empezar" en el primer ejercicio hasta que terminas el último ejercicio ("Siguiente ejercicio" o "Terminar"). Si reabres un ejercicio, el final se mueve a cuando lo vuelvas a terminar; si terminas la sesión con un ejercicio en marcha, el final es ese momento. La lista de la sesión muestra el cronómetro, que corre mientras haya un ejercicio en marcha. Al terminar la sesión aparece "Sesión guardada · 1 h 05 min de entreno" y el resumen del calendario muestra "Entreno: 1 h 05 min". Las sesiones anteriores a esta función no tienen el dato.
+
+## O. Peso corporal
+
+- **RN-54** Se registra un peso corporal por fecha (la del teléfono), entre 20 y 400 kg, en kg o lb con el deslizador; −/+ mueven 0.1 kg o 0.2 lb. Guardar otra vez el mismo día lo reemplaza. La tarjeta "Peso corporal" del inicio muestra el último registro y el cambio frente al anterior, en color neutro. Tocándola se abre el historial, donde se registra el peso de hoy y se puede borrar cualquier registro (con dos toques). Se guarda primero en el teléfono, se envía con la cola (RN-36) y va en el respaldo.
+- **RN-55** Los domingos, al abrir la app (o al volver al inicio después de entrenar), si no hay peso de hoy se abre "Es domingo: ¿cuánto pesas?". "Ahora no" lo pospone hasta el domingo siguiente. No aparece con una sesión en curso, y se revisa una sola vez cada vez que se abre el inicio.

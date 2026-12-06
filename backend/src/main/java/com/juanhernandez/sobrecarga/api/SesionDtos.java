@@ -4,6 +4,7 @@ import com.juanhernandez.sobrecarga.dominio.Evaluacion;
 import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
 import com.juanhernandez.sobrecarga.modelo.DropSerie;
+import com.juanhernandez.sobrecarga.modelo.LadoSerie;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -33,13 +34,27 @@ public final class SesionDtos {
         }
     }
 
-    /** `peso` siempre en kg; `unidad` es la unidad en que se registró (RN-39); `drops` = dropset (RN-47). */
+    /** RN-50: un lado de una serie unilateral. `peso` en kg; `reps` = segundos en ejercicios por tiempo. */
+    public record LadoDto(
+            @DecimalMin("0") @DecimalMax("1000") double peso,
+            @Min(1) @Max(36000) int reps,
+            Unidad unidad) {
+        public static LadoDto de(LadoSerie l) {
+            return l == null ? null : new LadoDto(l.peso(), l.reps(), l.unidad());
+        }
+    }
+
+    /**
+     * `peso` siempre en kg; `unidad` es la unidad en que se registró (RN-39); `drops` = dropset (RN-47).
+     * RN-50: en una serie unilateral `peso`/`reps` son del lado derecho e `izquierda` el otro lado.
+     */
     public record SerieDto(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
-                           Integer descansoSeg, boolean adicional, Unidad unidad, List<DropDto> drops) {
+                           Integer descansoSeg, boolean adicional, Unidad unidad, List<DropDto> drops,
+                           LadoDto izquierda) {
         public static SerieDto de(Serie s) {
             return new SerieDto(s.getId(), s.getSesionId(), s.getEjercicioId(), s.getNumero(), s.getPeso(),
                     s.getReps(), s.getDescansoSeg(), s.isAdicional(), s.getUnidad(),
-                    s.getDrops().stream().map(DropDto::de).toList());
+                    s.getDrops().stream().map(DropDto::de).toList(), LadoDto.de(s.getIzquierda()));
         }
     }
 
@@ -61,18 +76,20 @@ public final class SesionDtos {
     }
 
     public record PlanEjercicioDto(String ejercicioId, String nombre, int orden, int seriesObjetivo, int repsMin,
-                                   int repsMax, double pesoBase, Unidad unidad, Medida medida, AnteriorDto anterior) {
+                                   int repsMax, double pesoBase, Unidad unidad, Medida medida, boolean unilateral,
+                                   AnteriorDto anterior) {
     }
 
     public record PlanDiaDto(String diaRutinaId, List<PlanEjercicioDto> ejercicios) {
     }
 
-    public record ResumenEjercicioDto(String ejercicioId, String nombre, Medida medida, List<SerieDto> hoy,
-                                      AnteriorDto anterior, Evaluacion evaluacion) {
+    public record ResumenEjercicioDto(String ejercicioId, String nombre, Medida medida, boolean unilateral,
+                                      List<SerieDto> hoy, AnteriorDto anterior, Evaluacion evaluacion) {
     }
 
     public record ResumenSesionDto(String id, String diaRutinaId, String diaNombre, LocalDate fecha,
-                                   Instant iniciadaEn, Instant finalizadaEn, List<ResumenEjercicioDto> ejercicios) {
+                                   Instant iniciadaEn, Instant finalizadaEn, Instant entrenoInicio,
+                                   Instant entrenoFin, List<ResumenEjercicioDto> ejercicios) {
     }
 
     public record CrearSesionRequest(
@@ -81,7 +98,8 @@ public final class SesionDtos {
             @NotNull Instant iniciadaEn) {
     }
 
-    public record FinalizarSesionRequest(Instant finalizadaEn) {
+    /** RN-53: `entrenoInicio`/`entrenoFin` = del "Empezar" del primer ejercicio al final del último. */
+    public record FinalizarSesionRequest(Instant finalizadaEn, Instant entrenoInicio, Instant entrenoFin) {
     }
 
     public record FinalizarSesionResponse(boolean descartada) {
@@ -100,6 +118,7 @@ public final class SesionDtos {
             Integer descansoSeg,
             boolean adicional,
             Unidad unidad,
-            @Size(max = 5) List<@Valid DropDto> drops) {
+            @Size(max = 5) List<@Valid DropDto> drops,
+            @Valid LadoDto izquierda) {
     }
 }

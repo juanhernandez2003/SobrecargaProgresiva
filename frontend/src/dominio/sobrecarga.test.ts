@@ -92,4 +92,35 @@ describe('regla de sobrecarga', () => {
     expect(e.repsHoy).toBe(36)
     expect(e.pesoMaxHoy).toBe(40)
   })
+
+  // RN-51: los mismos casos que EvaluadorSobrecargaTest.java
+  const uni = (pd: number, rd: number, pi: number, ri: number) => ({ peso: pd, reps: rd, izquierda: { peso: pi, reps: ri } })
+
+  it('unilateral suma los dos lados y el peso máximo es el mayor (RN-51)', () => {
+    const e = evaluarSobrecarga([uni(10, 10, 10, 10), uni(10, 10, 10, 10), uni(10, 10, 10, 10)],
+      [uni(10, 10, 12, 8), uni(10, 10, 12, 8), uni(10, 10, 12, 8)])
+    expect(e.resultado).toBe('LOGRADA')
+    expect(e.superoPeso).toBe(true)
+    expect(e.superoVolumen).toBe(false)
+    expect(e.volumenHoy).toBe(588)
+    expect(e.pesoMaxHoy).toBe(12)
+    expect(e.repsHoy).toBe(54)
+  })
+
+  it('unilateral calcula las reps necesarias por lado (RN-51)', () => {
+    const e = evaluarSobrecarga([uni(10, 10, 10, 10), uni(10, 10, 10, 10), uni(10, 10, 10, 10)],
+      [uni(10, 10, 10, 10), uni(10, 10, 10, 10)])
+    expect(e.resultado).toBe('NO_LOGRADA')
+    expect(e.porLado).toBe(true)
+    expect(e.volumenFaltante).toBe(200)
+    expect(e.repsNecesarias).toBe(11)
+    expect(e.pesoReferencia).toBe(10)
+  })
+
+  it('unilateral a peso corporal reparte las reps entre los lados (RN-51)', () => {
+    const e = evaluarSobrecarga([uni(0, 10, 0, 10), uni(0, 10, 0, 10), uni(0, 10, 0, 10)],
+      [uni(0, 10, 0, 10), uni(0, 10, 0, 10), uni(0, 5, 0, 5)])
+    expect(e.comparaPorReps).toBe(true)
+    expect(e.repsNecesarias).toBe(6)
+  })
 })

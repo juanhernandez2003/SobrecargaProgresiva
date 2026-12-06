@@ -13,6 +13,14 @@ export interface DropDto {
   unidad?: Unidad | null
 }
 
+/** RN-50: un lado de una serie unilateral. `peso` en kg; `reps` = segundos en ejercicios por tiempo. */
+export interface LadoDto {
+  peso: number
+  reps: number
+  unidad?: Unidad | null
+}
+
+/** RN-50: en una serie unilateral, `peso`/`reps`/`unidad` son del lado derecho e `izquierda` el otro lado. */
 export interface SerieDto {
   id: string
   sesionId: string
@@ -27,6 +35,7 @@ export interface SerieDto {
   unidad?: Unidad | null
   /** RN-47: bajadas del dropset, en orden. Vacío o ausente en una serie normal. */
   drops?: DropDto[] | null
+  izquierda?: LadoDto | null
 }
 
 export interface DiaCiclo {
@@ -73,6 +82,7 @@ export interface PlanEjercicio {
   pesoBase: number
   unidad?: Unidad | null
   medida?: Medida | null
+  unilateral?: boolean | null
   anterior: AnteriorDto | null
 }
 
@@ -97,12 +107,15 @@ export interface Evaluacion {
   volumenFaltante: number
   repsNecesarias: number | null
   pesoReferencia: number | null
+  /** RN-51: la última serie es unilateral; las reps necesarias son por cada lado. */
+  porLado?: boolean
 }
 
 export interface ResumenEjercicio {
   ejercicioId: string
   nombre: string
   medida?: Medida | null
+  unilateral?: boolean | null
   hoy: SerieDto[]
   anterior: AnteriorDto | null
   evaluacion: Evaluacion
@@ -115,6 +128,9 @@ export interface ResumenSesion {
   fecha: string
   iniciadaEn: string
   finalizadaEn: string | null
+  /** RN-53: del "Empezar" del primer ejercicio al final del último. Null en sesiones antiguas. */
+  entrenoInicio?: string | null
+  entrenoFin?: string | null
   ejercicios: ResumenEjercicio[]
 }
 
@@ -129,6 +145,7 @@ export interface EjercicioDiaDto {
   pesoBase: number
   unidad?: Unidad | null
   medida?: Medida | null
+  unilateral?: boolean | null
 }
 
 export interface DiaDto {
@@ -156,4 +173,12 @@ export interface EjercicioDiaRequest {
   pesoBase: number
   unidad: Unidad
   medida: Medida
+  unilateral: boolean
+}
+
+/** RN-54: un registro de peso corporal. `peso` en kg. */
+export interface PesoCorporalDto {
+  fecha: string
+  peso: number
+  unidad?: Unidad | null
 }

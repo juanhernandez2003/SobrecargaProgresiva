@@ -131,14 +131,16 @@ public class ConsultaServicio {
                     List<SerieDto> hoy = en.getValue().stream().map(SerieDto::de).toList();
                     Ejercicio ej = catalogo.get(en.getKey());
                     return new ResumenEjercicioDto(en.getKey(), ej == null ? "?" : ej.getNombre(),
-                            ej == null ? Medida.REPS : ej.getMedida(), hoy, anterior,
+                            ej == null ? Medida.REPS : ej.getMedida(), ej != null && ej.isUnilateral(), hoy,
+                            anterior,
                             EvaluadorSobrecarga.evaluar(datos(anterior == null ? List.of() : anterior.series()),
                                     datos(hoy)));
                 })
                 .toList();
 
         return new ResumenSesionDto(sesion.getId(), sesion.getDiaRutinaId(), diaNombre, sesion.getFecha(),
-                sesion.getIniciadaEn(), sesion.getFinalizadaEn(), lista);
+                sesion.getIniciadaEn(), sesion.getFinalizadaEn(), sesion.getEntrenoInicio(), sesion.getEntrenoFin(),
+                lista);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -147,7 +149,7 @@ public class ConsultaServicio {
         Ejercicio ej = catalogo.get(e.getEjercicioId());
         return new PlanEjercicioDto(e.getEjercicioId(), ej == null ? "?" : ej.getNombre(), e.getOrden(),
                 e.getSeriesObjetivo(), e.getRepsMin(), e.getRepsMax(), e.getPesoBase(), e.getUnidad(),
-                ej == null ? Medida.REPS : ej.getMedida(),
+                ej == null ? Medida.REPS : ej.getMedida(), ej != null && ej.isUnilateral(),
                 anterior(e.getDiaId(), e.getEjercicioId(), SIN_LIMITE));
     }
 
@@ -167,6 +169,8 @@ public class ConsultaServicio {
 
     private static List<SerieDato> datos(List<SerieDto> lista) {
         return lista.stream().map(s -> new SerieDato(s.peso(), s.reps(), s.drops() == null ? List.of()
-                : s.drops().stream().map(d -> new SerieDato(d.peso(), d.reps())).toList())).toList();
+                : s.drops().stream().map(d -> new SerieDato(d.peso(), d.reps())).toList(),
+                s.izquierda() == null ? null : new SerieDato(s.izquierda().peso(), s.izquierda().reps())))
+                .toList();
     }
 }

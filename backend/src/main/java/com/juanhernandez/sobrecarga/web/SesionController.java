@@ -80,7 +80,7 @@ public class SesionController {
     @PostMapping("/sesiones/{id}/finalizar")
     public FinalizarSesionResponse finalizar(@PathVariable String id,
                                              @RequestBody(required = false) FinalizarSesionRequest req) {
-        return sesiones.finalizar(id, req == null ? null : req.finalizadaEn());
+        return sesiones.finalizar(id, req);
     }
 
     @DeleteMapping("/sesiones/{id}")

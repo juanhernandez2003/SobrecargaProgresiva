@@ -108,6 +108,7 @@ export function Rutina({ onVolver }: { onVolver: () => void }) {
                   <span className="tenue pequeno">
                     {e.seriesObjetivo} × {textoObjetivo(e.repsMin, e.repsMax, e.medida ?? 'REPS')}
                     {e.pesoBase > 0 ? ` · ${textoPeso(e.pesoBase, e.unidad ?? 'KG', true)}` : ` · ${(e.unidad ?? 'KG') === 'LB' ? 'lb' : 'kg'}`}
+                    {e.unilateral ? ' · unilateral' : ''}
                   </span>
                 </button>
                 <div className="acciones-fila">
@@ -237,6 +238,8 @@ function FormEjercicio({
   const [series, setSeries] = useState(String(inicial?.seriesObjetivo ?? 3))
   // RN-44: formato del ejercicio
   const [medida, setMedida] = useState<Medida>(medidaInicial)
+  // RN-50: izquierda y derecha por separado
+  const [unilateral, setUnilateral] = useState(!!inicial?.unilateral)
   const [repsMin, setRepsMin] = useState(editable(inicial?.repsMin, '8'))
   const [repsMax, setRepsMax] = useState(editable(inicial?.repsMax, '12'))
   // RN-02: unidad preferida del ejercicio; libras por defecto, que es como vienen los implementos del gym
@@ -270,7 +273,7 @@ function FormEjercicio({
   return (
     <form className="formulario" onSubmit={(e) => {
       e.preventDefault()
-      if (!error) onGuardar({ nombre: nombre.trim(), seriesObjetivo: s!, repsMin: rmin!, repsMax: rmax!, pesoBase: p!, unidad: peso.unidad, medida })
+      if (!error) onGuardar({ nombre: nombre.trim(), seriesObjetivo: s!, repsMin: rmin!, repsMax: rmax!, pesoBase: p!, unidad: peso.unidad, medida, unilateral })
     }}>
       <label className="campo">
         <span>Ejercicio</span>
@@ -295,6 +298,15 @@ function FormEjercicio({
           </button>
         </div>
       </div>
+
+      <label className="interruptor">
+        <span className="interruptor-texto">
+          <span>Unilateral</span>
+          <span className="tenue pequeno">Registra izquierda y derecha por separado, con su peso y {tiempo ? 'tiempo' : 'reps'}.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={unilateral} onChange={(e) => setUnilateral(e.target.checked)} />
+        <span className="interruptor-pista" aria-hidden />
+      </label>
 
       <div className="campos-fila">
         <label className="campo">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
+import type { LadoDto, Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
 import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
 import { dropDesde, EditorDrops, validarDrops, type DropForm } from '../componentes/EditorDrops'
@@ -32,12 +32,47 @@ function validar(peso: ValorPeso, cantidadTxt: string, medida: Medida): { pesoKg
   return { pesoKg, reps }
 }
 
-/** RN-16 y RN-40: de dónde salen el peso y la unidad precargados de la serie n (vienen juntos). */
-function pesoSugerido(p: PlanEjercicio, hoy: SerieDto[], n: number): { pesoKg: number; unidad: Unidad } {
+type Lado = 'izq' | 'der'
+
+/**
+ * RN-16 y RN-40: de dónde salen el peso y la unidad precargados de la serie n (vienen juntos).
+ * RN-52: en un ejercicio unilateral, cada lado sale del mismo lado de esa serie (si la serie era bilateral, de ella).
+ */
+function pesoSugerido(p: PlanEjercicio, hoy: SerieDto[], n: number, lado: Lado = 'der'): { pesoKg: number; unidad: Unidad } {
   const anterior = p.anterior?.series ?? []
   const fuente = anterior[n - 1] ?? hoy[hoy.length - 1] ?? anterior[anterior.length - 1]
-  if (fuente) return { pesoKg: fuente.peso, unidad: unidadDe(fuente) }
+  const valor: LadoDto | undefined = lado === 'izq' && fuente?.izquierda ? fuente.izquierda : fuente
+  if (valor) return { pesoKg: valor.peso, unidad: unidadDe(valor) }
   return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG' }
+}
+
+/** RN-17 y RN-45: reps (o tiempo) de una serie o de un lado, con la serie anterior como guía. */
+function CampoCantidad({
+  medida, valor, onCambio, guia, repsMin, etiqueta,
+}: {
+  medida: Medida
+  valor: string
+  onCambio: (v: string) => void
+  guia: number | null
+  repsMin: number
+  etiqueta?: string
+}) {
+  if (medida === 'TIEMPO') {
+    return <CampoTiempo valor={valor} onCambio={onCambio} guia={guia} porDefecto={repsMin} etiqueta={etiqueta ?? 'Tiempo'} />
+  }
+  return (
+    <Stepper
+      etiqueta={etiqueta ?? 'Reps'}
+      valor={valor}
+      onCambio={onCambio}
+      paso={1}
+      min={1}
+      max={REPS_MAX}
+      placeholder={guia !== null ? String(guia) : `${repsMin}`}
+      // RN-17: con el campo vacío, + pone las anteriores + 1 y − las anteriores − 1
+      alVacio={(d) => (guia !== null ? guia + d : repsMin)}
+    />
+  )
 }
 
 /** Mantiene la pantalla encendida durante el ejercicio (si el navegador lo permite). */
@@ -183,7 +218,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
         onVolver()
       }} />
 
-      <EditarSerie serie={editando} medida={medidaDe(p)} onCerrar={() => setEditando(null)} />
+      <EditarSerie serie={editando} medida={medidaDe(p)} unilateral={!!p.unilateral} onCerrar={() => setEditando(null)} />
 
       <Hoja abierta={confirmarFin} onCerrar={() => setConfirmarFin(false)} centrada titulo="¿Terminar el ejercicio?">
         <p className="dialogo-texto">
@@ -283,47 +318,72 @@ function Referencia({ p, n, titulo, vista }: { p: PlanEjercicio; n: number; titu
 }
 
 function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: number; vista: Vista }) {
+  const unilateral = !!p.unilateral
+  // RN-50: en un ejercicio unilateral, peso/reps son del lado derecho
   const [peso, setPeso] = useState<ValorPeso>(() => {
-    const s = pesoSugerido(p, hoy, n)
+    const s = pesoSugerido(p, hoy, n, 'der')
     return valorInicial(s.pesoKg, s.unidad)
   })
   const [reps, setReps] = useState('')
+  const [pesoIzq, setPesoIzq] = useState<ValorPeso>(() => {
+    const s = pesoSugerido(p, hoy, n, 'izq')
+    return valorInicial(s.pesoKg, s.unidad)
+  })
+  const [repsIzq, setRepsIzq] = useState('')
+  const [derechaTocada, setDerechaTocada] = useState(false)
   const [drops, setDrops] = useState<DropForm[]>([])
   const medida = medidaDe(p)
   const ref = p.anterior?.series[n - 1]
   const repsGuia = ref?.reps ?? null
+  const repsGuiaIzq = ref ? (ref.izquierda?.reps ?? ref.reps) : null
   const valido = validar(peso, reps, medida)
-  const { listos } = validarDrops(drops, peso)
+  const izq = unilateral ? validar(pesoIzq, repsIzq, medida) : null
+  const { listos } = validarDrops(unilateral ? [] : drops, peso)
+  const listo = !!valido && !!listos && (!unilateral || !!izq)
+
+  function guardar() {
+    if (!valido || !listos) return
+    if (unilateral) {
+      if (izq) registrarSerie(valido.pesoKg, valido.reps, peso.unidad, [], { peso: izq.pesoKg, reps: izq.reps, unidad: pesoIzq.unidad })
+    } else {
+      registrarSerie(valido.pesoKg, valido.reps, peso.unidad, listos)
+    }
+  }
 
   return (
     <>
       <Referencia p={p} n={n} vista={vista} titulo={`Serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
       <section className="tarjeta formulario-serie">
-        <CampoPeso valor={peso} onCambio={setPeso} />
-        {medida === 'TIEMPO' ? (
-          <CampoTiempo valor={reps} onCambio={setReps} guia={repsGuia} porDefecto={p.repsMin} />
+        {unilateral ? (
+          <>
+            <div className="lado">
+              <p className="lado-titulo">Izquierda</p>
+              {/* RN-52: el peso de la derecha copia el de la izquierda hasta que lo cambies */}
+              <CampoPeso valor={pesoIzq} onCambio={(v) => {
+                setPesoIzq(v)
+                if (!derechaTocada) setPeso(v)
+              }} />
+              <CampoCantidad medida={medida} valor={repsIzq} onCambio={setRepsIzq} guia={repsGuiaIzq} repsMin={p.repsMin} />
+            </div>
+            <div className="lado">
+              <p className="lado-titulo">Derecha</p>
+              <CampoPeso valor={peso} onCambio={(v) => {
+                setPeso(v)
+                setDerechaTocada(true)
+              }} />
+              <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} />
+            </div>
+          </>
         ) : (
-        <Stepper
-          etiqueta="Reps"
-          valor={reps}
-          onCambio={setReps}
-          paso={1}
-          min={1}
-          max={REPS_MAX}
-          placeholder={repsGuia !== null ? String(repsGuia) : `${p.repsMin}`}
-          // RN-17: con el campo vacío, + pone las anteriores + 1 y − las anteriores − 1
-          alVacio={(d) => (repsGuia !== null ? repsGuia + d : p.repsMin)}
-        />
+          <>
+            <CampoPeso valor={peso} onCambio={setPeso} />
+            <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} />
+            {medida === 'REPS' && (
+              <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} guias={ref?.drops ?? []} />
+            )}
+          </>
         )}
-        {medida === 'REPS' && (
-          <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} guias={ref?.drops ?? []} />
-        )}
-        <button
-          type="button"
-          className="boton grande"
-          disabled={!valido || !listos}
-          onClick={() => valido && listos && registrarSerie(valido.pesoKg, valido.reps, peso.unidad, listos)}
-        >
+        <button type="button" className="boton grande" disabled={!listo} onClick={guardar}>
           Terminar serie
         </button>
       </section>
@@ -367,6 +427,7 @@ function Evaluacion({
   onSiguiente: () => void
 }) {
   const e = evaluarSobrecarga(anterior, hoy)
+  const ultimaIzq = hoy[hoy.length - 1]?.izquierda ?? null
   const tiempo = medidaDe(p) === 'TIEMPO'
   const ultima = hoy[hoy.length - 1]
   const original = ultima ? unidadDe(ultima) : 'KG'
@@ -431,9 +492,13 @@ function Evaluacion({
             )}
             {e.repsNecesarias !== null && (
               <p className="sugerencia">
-                {e.comparaPorReps
-                  ? `Necesitas ${cant(e.repsNecesarias)} en una serie adicional.`
-                  : `Con ${textoPeso(e.pesoReferencia ?? 0, u, u === original)} necesitas ${cant(e.repsNecesarias)} en una serie adicional.`}
+                {e.porLado
+                  ? e.comparaPorReps
+                    ? `Necesitas ${cant(e.repsNecesarias)} por lado en una serie adicional.`
+                    : `${textoConPesoPorLado(e.pesoReferencia ?? 0, ultimaIzq, u, original)} necesitas ${cant(e.repsNecesarias)} por lado en una serie adicional.`
+                  : e.comparaPorReps
+                    ? `Necesitas ${cant(e.repsNecesarias)} en una serie adicional.`
+                    : `Con ${textoPeso(e.pesoReferencia ?? 0, u, u === original)} necesitas ${cant(e.repsNecesarias)} en una serie adicional.`}
               </p>
             )}
           </>
@@ -451,31 +516,69 @@ function Evaluacion({
   )
 }
 
-function EditarSerie({ serie, medida, onCerrar }: { serie: SerieDto | null; medida: Medida; onCerrar: () => void }) {
+/** RN-51: "Con 10 kg en cada lado" o "Con 12 kg (izq.) y 10 kg (der.)". */
+function textoConPesoPorLado(derKg: number, izq: LadoDto | null, u: Unidad, original: Unidad): string {
+  const der = textoPeso(derKg, u, u === original)
+  if (!izq || Math.abs(izq.peso - derKg) < 1e-6) return `Con ${der} en cada lado`
+  return `Con ${textoPeso(izq.peso, u, u === unidadDe(izq))} (izq.) y ${der} (der.)`
+}
+
+function EditarSerie({
+  serie, medida, unilateral, onCerrar,
+}: { serie: SerieDto | null; medida: Medida; unilateral: boolean; onCerrar: () => void }) {
   return (
     <Hoja abierta={serie !== null} onCerrar={onCerrar} titulo={serie ? `Corregir serie ${serie.numero}` : undefined}>
-      {serie && <EditarSerieForm key={serie.id} serie={serie} medida={medida} onCerrar={onCerrar} />}
+      {serie && <EditarSerieForm key={serie.id} serie={serie} medida={medida} unilateral={unilateral} onCerrar={onCerrar} />}
     </Hoja>
   )
 }
 
-function EditarSerieForm({ serie, medida, onCerrar }: { serie: SerieDto; medida: Medida; onCerrar: () => void }) {
+function EditarSerieForm({
+  serie, medida, unilateral: ejercicioUnilateral, onCerrar,
+}: { serie: SerieDto; medida: Medida; unilateral: boolean; onCerrar: () => void }) {
+  // RN-50: una serie guardada con dos lados se corrige con dos lados, aunque el ejercicio ya no sea unilateral
+  const unilateral = ejercicioUnilateral || !!serie.izquierda
+  const texto = (n: number) => (medida === 'TIEMPO' ? duracionEditable(n) : String(n))
   const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(serie.peso, unidadDe(serie)))
-  const [reps, setReps] = useState(medida === 'TIEMPO' ? duracionEditable(serie.reps) : String(serie.reps))
+  const [reps, setReps] = useState(texto(serie.reps))
+  const ladoIzq: LadoDto = serie.izquierda ?? serie
+  const [pesoIzq, setPesoIzq] = useState<ValorPeso>(() => valorInicial(ladoIzq.peso, unidadDe(ladoIzq)))
+  const [repsIzq, setRepsIzq] = useState(texto(ladoIzq.reps))
   const [drops, setDrops] = useState<DropForm[]>(() => (serie.drops ?? []).map(dropDesde))
   const valido = validar(peso, reps, medida)
-  const { listos } = validarDrops(drops, peso)
+  const izq = unilateral ? validar(pesoIzq, repsIzq, medida) : null
+  const { listos } = validarDrops(unilateral ? [] : drops, peso)
+  const listo = !!valido && !!listos && (!unilateral || !!izq)
   return (
     <div className="formulario-serie">
-      <CampoPeso valor={peso} onCambio={setPeso} />
-      {medida === 'TIEMPO' ? (
-        <CampoTiempo valor={reps} onCambio={setReps} guia={serie.reps} />
+      {unilateral ? (
+        <>
+          <div className="lado">
+            <p className="lado-titulo">Izquierda</p>
+            <CampoPeso valor={pesoIzq} onCambio={setPesoIzq} />
+            <CampoCantidad medida={medida} valor={repsIzq} onCambio={setRepsIzq} guia={ladoIzq.reps} repsMin={1} />
+          </div>
+          <div className="lado">
+            <p className="lado-titulo">Derecha</p>
+            <CampoPeso valor={peso} onCambio={setPeso} />
+            <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={serie.reps} repsMin={1} />
+          </div>
+        </>
       ) : (
-        <Stepper etiqueta="Reps" valor={reps} onCambio={setReps} paso={1} min={1} max={REPS_MAX} />
+        <>
+          <CampoPeso valor={peso} onCambio={setPeso} />
+          <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={serie.reps} repsMin={1} />
+          {medida === 'REPS' && <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} />}
+        </>
       )}
-      {medida === 'REPS' && <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} />}
-      <button type="button" className="boton grande" disabled={!valido || !listos} onClick={() => {
-        if (valido && listos) editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, listos)
+      <button type="button" className="boton grande" disabled={!listo} onClick={() => {
+        if (valido && listos) {
+          if (unilateral && izq) {
+            editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, [], { peso: izq.pesoKg, reps: izq.reps, unidad: pesoIzq.unidad })
+          } else if (!unilateral) {
+            editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, listos)
+          }
+        }
         onCerrar()
       }}>
         Guardar

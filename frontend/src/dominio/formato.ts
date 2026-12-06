@@ -1,4 +1,4 @@
-import type { AnteriorDto, DropDto, Medida, SerieDto, Unidad } from '../api/tipos'
+import type { AnteriorDto, DropDto, LadoDto, Medida, SerieDto, Unidad } from '../api/tipos'
 
 /** RN-12: '2026-11-27' → '27/11' */
 export function fechaCorta(iso: string): string {
@@ -93,13 +93,34 @@ export function cantidad(valor: number, medida: Medida): string {
 
 /** '45 lb × 10', '12 reps' a peso corporal; por tiempo: '1:30' o '10 kg × 45 s'. En la unidad de la vista. */
 export function textoSerie(
-  s: Pick<SerieDto, 'peso' | 'reps' | 'unidad' | 'drops'>, vista: Vista, medida: Medida = 'REPS',
+  s: Pick<SerieDto, 'peso' | 'reps' | 'unidad' | 'drops' | 'izquierda'>, vista: Vista, medida: Medida = 'REPS',
 ): string {
   const tiempo = medida === 'TIEMPO'
+  if (s.izquierda) return textoUnilateral(s.izquierda, s, vista, medida)
   if (s.peso === 0) return tiempo ? duracion(s.reps) : `${s.reps} reps`
   const original = unidadDe(s)
   const u = unidadVisible(vista, original)
   return `${textoPeso(s.peso, u, u === original)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
+}
+
+/**
+ * RN-50: serie unilateral, izquierda primero. Con el mismo peso en los dos lados: "15 lb × I 12 · D 10";
+ * con pesos distintos: "I 15 lb × 12 · D 10 lb × 12"; sin peso: "I 12 · D 10 reps" (o "I 0:45 · D 0:40").
+ */
+function textoUnilateral(izq: LadoDto, der: LadoDto, vista: Vista, medida: Medida): string {
+  const tiempo = medida === 'TIEMPO'
+  const cant = (n: number) => (tiempo ? duracion(n) : String(n))
+  const ui = unidadDe(izq)
+  const ud = unidadDe(der)
+  const vi = unidadVisible(vista, ui)
+  const vd = unidadVisible(vista, ud)
+  if (izq.peso === 0 && der.peso === 0) return `I ${cant(izq.reps)} · D ${cant(der.reps)}${tiempo ? '' : ' reps'}`
+  if (Math.abs(izq.peso - der.peso) < 1e-6 && vi === vd) {
+    return `${textoPeso(der.peso, vd, vd === ud && vi === ui)} × I ${cant(izq.reps)} · D ${cant(der.reps)}`
+  }
+  const lado = (l: LadoDto, u: Unidad, original: Unidad) =>
+    l.peso === 0 ? cant(l.reps) : `${textoPeso(l.peso, u, u === original)} × ${cant(l.reps)}`
+  return `I ${lado(izq, vi, ui)} · D ${lado(der, vd, ud)}`
 }
 
 /** RN-47: las bajadas del dropset van seguidas de la serie, en la misma unidad: " → 30 × 6 → 20 × 5". */
@@ -130,8 +151,11 @@ function rango(min: string, max: string, unidad: string): string {
 /** RN-13: '3 series · 12–15 reps · 40 kg' (por tiempo: '3 series · 30 s–1:00 · peso corporal') */
 export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida = 'REPS'): string {
   if (series.length === 0) return '–'
-  const reps = series.map((s) => s.reps)
-  const pesos = series.map((s) => s.peso)
+  // RN-50: en series unilaterales, los rangos incluyen los dos lados
+  const lados = series.flatMap((s) => (s.izquierda ? [s, { ...s.izquierda }] : [s]))
+  const unilateral = series.some((s) => s.izquierda)
+  const reps = lados.map((s) => s.reps)
+  const pesos = lados.map((s) => s.peso)
   const u = unidadDeGrupo(series, vista)
   const exacto = series.every((s) => unidadDe(s) === u)
   const pesoTxt =
@@ -144,9 +168,10 @@ export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida =
         ? duracion(reps[0])
         : `${duracion(Math.min(...reps))}–${duracion(Math.max(...reps))}`
       : rango(String(Math.min(...reps)), String(Math.max(...reps)), 'reps')
+  const ladoTxt = unilateral ? ' por lado' : ''
   const conDrop = series.filter((s) => (s.drops ?? []).length > 0).length
   const dropTxt = conDrop === 0 ? '' : ` · ${conDrop} ${conDrop === 1 ? 'dropset' : 'dropsets'}`
-  return `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${repsTxt} · ${pesoTxt}${dropTxt}`
+  return `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${repsTxt}${ladoTxt} · ${pesoTxt}${dropTxt}`
 }
 
 export function resumenAnterior(anterior: AnteriorDto | null, vista: Vista, medida: Medida = 'REPS'): string {
@@ -179,4 +204,26 @@ export function uuid(): string {
   b[8] = (b[8] & 0x3f) | 0x80
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** RN-53: cronómetro del entreno en curso: "42:10" o "1:02:05". */
+export function reloj(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`
+}
+
+/** RN-53: duración de un entreno terminado: "1 h 05 min", "48 min" o "menos de 1 min". */
+export function duracionEntreno(segundos: number): string {
+  const min = Math.round(segundos / 60)
+  if (min < 1) return 'menos de 1 min'
+  const h = Math.floor(min / 60)
+  return h > 0 ? `${h} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`
+}
+
+/** RN-55: ¿es domingo en el teléfono? */
+export function esDomingo(fecha = new Date()): boolean {
+  return fecha.getDay() === 0
 }

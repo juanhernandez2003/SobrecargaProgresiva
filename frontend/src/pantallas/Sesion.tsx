@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Comparacion } from '../componentes/Comparacion'
 import { EstadoSync } from '../componentes/EstadoSync'
+import { Icono } from '../componentes/Icono'
 import { Hoja } from '../componentes/Hoja'
 import { Insignia } from '../componentes/Insignia'
 import { SelectorVista } from '../componentes/SelectorVista'
 import { useVista } from '../estado/vista'
-import { colorDia, mmss, resumenAnterior, resumenSeries } from '../dominio/formato'
+import { colorDia, mmss, reloj, resumenAnterior, resumenSeries } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
-  abrirEjercicio, estadoEjercicio, finalizarSesion, planeadas, seriesDe, useSesion, type UltimaFinalizada,
+  abrirEjercicio, estadoEjercicio, finalizarSesion, hayEjercicioEnCurso, planeadas, segundosEntreno, seriesDe, useSesion,
+  type UltimaFinalizada,
 } from '../estado/sesion'
 
 function useReloj(ms = 1000) {
@@ -35,7 +37,9 @@ export function Sesion({
 
   const faltan = sesion.plan.filter((p) => estadoEjercicio(sesion, p.ejercicioId) !== 'terminado').length
   const sinSeries = sesion.series.length === 0
-  const minutos = Math.floor((Date.now() - sesion.iniciadaEn) / 60000)
+  // RN-53: tiempo de entreno, del primer "Empezar" de un ejercicio al final del último
+  const entreno = segundosEntreno(sesion)
+  const entrenoCorre = entreno !== null && (hayEjercicioEnCurso(sesion) || !sesion.entrenoFin)
 
   function terminar() {
     // RN-34: advertencia si faltan ejercicios o no hay series
@@ -57,7 +61,10 @@ export function Sesion({
       <header className="barra">
         <div>
           <p className="barra-sub">
-            {minutos} min · Día {sesion.diaPosicion}
+            <span className={`entreno ${entrenoCorre ? 'corre' : ''}`} aria-label="Tiempo de entreno">
+              <Icono nombre="reloj" tam={12} /> {entreno === null ? 'Sin empezar' : reloj(entreno)}
+            </span>{' '}
+            · Día {sesion.diaPosicion}
           </p>
           <h1 className="barra-titulo" style={{ color: colorDia(sesion.diaNombre) }}>
             {sesion.diaNombre}
