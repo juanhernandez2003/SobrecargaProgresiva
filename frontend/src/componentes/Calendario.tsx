@@ -11,7 +11,7 @@ const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
  * primera sesión, muestra "Descanso". RN-35: `resaltar` anima la fecha recién terminada.
  */
 export function Calendario({
-  anio, mes, sesiones, primeraFecha, resaltar, onMes, onTocar,
+  anio, mes, sesiones, primeraFecha, resaltar, onMes, onTocar, pesos,
 }: {
   anio: number
   mes: number
@@ -20,6 +20,8 @@ export function Calendario({
   resaltar: string | null
   onMes: (delta: number) => void
   onTocar: (d: DiaCalendario) => void
+  /** RN-56: peso corporal de cada fecha, ya como texto corto ("72.4"). */
+  pesos?: Map<string, string>
 }) {
   const hoy = hoyIso()
   const diasMes = new Date(anio, mes + 1, 0).getDate()
@@ -46,6 +48,7 @@ export function Calendario({
           </span>
         ))}
         {descanso && <span className="cal-descanso">Descanso</span>}
+        {pesos?.get(fecha) && <span className="cal-peso">{pesos.get(fecha)}</span>}
       </>
     )
     celdas.push(

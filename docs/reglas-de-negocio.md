@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-55 reglas en 15 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+63 reglas en 19 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -99,5 +99,25 @@
 
 ## O. Peso corporal
 
-- **RN-54** Se registra un peso corporal por fecha (la del teléfono), entre 20 y 400 kg, en kg o lb con el deslizador; −/+ mueven 0.1 kg o 0.2 lb. Guardar otra vez el mismo día lo reemplaza. La tarjeta "Peso corporal" del inicio muestra el último registro y el cambio frente al anterior, en color neutro. Tocándola se abre el historial, donde se registra el peso de hoy y se puede borrar cualquier registro (con dos toques). Se guarda primero en el teléfono, se envía con la cola (RN-36) y va en el respaldo.
-- **RN-55** Los domingos, al abrir la app (o al volver al inicio después de entrenar), si no hay peso de hoy se abre "Es domingo: ¿cuánto pesas?". "Ahora no" lo pospone hasta el domingo siguiente. No aparece con una sesión en curso, y se revisa una sola vez cada vez que se abre el inicio.
+- **RN-54** Se registra un peso corporal por fecha (la del teléfono), entre 20 y 400 kg, en kg o lb con el deslizador; −/+ mueven 0.1 kg o 0.2 lb. Guardar otra vez el mismo día lo reemplaza. Se registra desde el recordatorio (RN-58) o tocando cualquier día, hasta hoy, en el calendario del Perfil (RN-56), donde también se corrige o se borra (con dos toques). En el calendario del inicio, cada día con peso lo muestra en pequeño ("72.4", en la unidad de la vista). El cambio frente al registro anterior va en color neutro. Se guarda primero en el teléfono, se envía con la cola (RN-36) y va en el respaldo.
+- **RN-55** El recordatorio de los domingos pasó a ser configurable: ver RN-58.
+
+## P. Perfil
+
+- **RN-56** El ícono de persona, arriba en el inicio, abre el Perfil. Tiene: altura (en cm, entre 100 y 250), peso actual con su cambio frente al anterior, IMC (RN-57), gráfica del peso, calendario de pesos y fotos, fotos de progreso (RN-59 a RN-60) y almacenamiento (RN-61). En el calendario del Perfil, cada día muestra su peso en pequeño y un punto ámbar si tiene fotos (con el número si son varias). Se puede tocar cualquier día hasta hoy para registrar, corregir o borrar el peso y para ver o agregar fotos de ese día.
+- **RN-57** IMC = peso ÷ altura² (en metros), con el último peso registrado. Categorías de la OMS: bajo peso (menos de 18.5), normal (menos de 25), sobrepeso (menos de 30) y obesidad. Siempre va con la advertencia: el IMC solo usa peso y altura y no distingue músculo de grasa, así que con mucha masa muscular puede salir alto sin que signifique exceso de grasa. La gráfica muestra el peso en el tiempo (3 meses, 6 meses, 1 año o todo) en la unidad de la vista, con el cambio en el periodo, el mínimo y el máximo.
+
+## Q. Recordatorios
+
+- **RN-58** En Ajustes se configuran dos recordatorios, peso corporal y fotos de progreso, cada uno con frecuencia (Nunca, Cada semana, Cada 2 semanas o Cada mes) y día de la semana; por defecto, cada semana el domingo. Al abrir el inicio, el día elegido, toca si el último registro tiene al menos el periodo menos 2 días (un registro hecho un par de días antes cuenta para ese ciclo). Cualquier otro día toca solo si ya se pasó del periodo, es decir, si se perdió el día elegido. Sin ningún registro, toca el día elegido. Primero sale el del peso y luego el de las fotos. No aparecen con una sesión en curso, y "Ahora no" los pospone hasta el siguiente día elegido. El de fotos muestra tus últimas fotos de cada etiqueta para repetir la pose.
+
+## R. Fotos de progreso
+
+- **RN-59** "Agregar foto" abre el menú del iPhone (tomar foto, fototeca o archivos). Se pueden agregar varias a la vez, cada una con etiqueta opcional (Frente, Perfil, Espalda u Otra; se sugieren en ese orden) y una fecha (hoy, o el día tocado en el calendario). Antes de subirla, el teléfono la reduce a 1600 px por el lado mayor en JPEG (unos 120–400 KB) y hace una miniatura de 360 px. Se guardan en la base de datos. Subir necesita conexión: si falla, las fotos que faltan se quedan en pantalla para reintentar.
+- **RN-60** Las fotos se agrupan por mes; tocar una la abre en grande para cambiarle la fecha o la etiqueta, guardarla en el teléfono o borrarla. "Comparar" pone dos fechas lado a lado con la misma etiqueta (por defecto, la primera y la última fecha y la etiqueta más usada), con el peso de cada fecha si se registró y el tiempo entre ambas. Las fotos solo se descargan con la API key (no hay enlaces públicos) y el teléfono las guarda en caché.
+- **RN-61** El Perfil muestra cuánto ocupa la base de datos frente al límite del plan gratis de Neon (1 GB; se ajusta con APP_ALMACENAMIENTO_LIMITE_MB) y cuánto de eso son fotos. Desde el 95 %, el inicio y el Perfil muestran un aviso con "Liberar espacio".
+- **RN-62** "Liberar espacio" lista las fotos por mes, marcando las primeras y las más recientes. Eliges meses; "Guardar en el teléfono" las pasa por el menú de compartir (Guardar en Fotos, Archivos, WhatsApp…) y después las borras de la app. Si intentas borrarlas sin haberlas guardado, la app lo advierte. Las fotos no van en el respaldo JSON, porque lo harían enorme, así que importar un respaldo no las toca.
+
+## S. Vista general
+
+- **RN-63** Debajo del calendario del inicio hay una vista general de 3 meses, 6 meses o 1 año: una columna por semana y un cuadro por día, pintado con el color del día de rutina que entrenaste. Dice cuántos entrenos hubo, cuántos por semana y cuántos de cada día de rutina. La elección del periodo se recuerda.

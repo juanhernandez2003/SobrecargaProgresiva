@@ -21,6 +21,9 @@ public class CacheHeadersFilter extends OncePerRequestFilter {
         String ruta = request.getRequestURI();
         if (ruta.startsWith("/assets/")) {
             response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        } else if (ruta.matches("/api/fotos/[^/]+/(imagen|miniatura)")) {
+            // RN-60: una foto nunca cambia de contenido con el mismo id; el teléfono la guarda en caché
+            response.setHeader("Cache-Control", "private, max-age=31536000, immutable");
         } else if (ruta.startsWith("/api/")) {
             response.setHeader("Cache-Control", "no-store");
         } else {

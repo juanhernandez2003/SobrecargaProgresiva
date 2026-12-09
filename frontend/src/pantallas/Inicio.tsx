@@ -6,9 +6,14 @@ import { avisar } from '../componentes/Aviso'
 import { EstadoSync } from '../componentes/EstadoSync'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
-import { PesoCorporal } from '../componentes/PesoCorporal'
+import { LiberarEspacio } from '../componentes/LiberarEspacio'
+import { Recordatorios } from '../componentes/Recordatorios'
+import { VistaGeneral } from '../componentes/VistaGeneral'
 import { ResumenSesionVista } from '../componentes/ResumenSesionVista'
-import { colorDia, fechaCorta } from '../dominio/formato'
+import { colorDia, fechaCorta, num, textoPeso, unidadDe, unidadVisible } from '../dominio/formato'
+import { cargarAlmacenamiento, UMBRAL_AVISO, useAlmacenamiento } from '../estado/fotos'
+import { usePesosCorporales } from '../estado/pesoCorporal'
+import { useVista } from '../estado/vista'
 import { pendientes } from '../estado/cola'
 import {
   calendarioCacheado, cargarCalendario, cargarInicio, cargarPlanes, inicioCacheado, planesParaEmpezar,
@@ -22,9 +27,13 @@ export function Inicio({
 }: {
   resaltar: string | null
   onEntrenar: () => void
-  onIr: (p: 'rutina' | 'ajustes') => void
+  onIr: (p: 'rutina' | 'ajustes' | 'perfil') => void
 }) {
   const sesion = useSesion()
+  const pesos = usePesosCorporales()
+  const vista = useVista()
+  const almacenamiento = useAlmacenamiento()
+  const [liberando, setLiberando] = useState(false)
   const [inicio, setInicio] = useState<InicioDto | null>(inicioCacheado)
   const [cargando, setCargando] = useState(false)
   const [errorRed, setErrorRed] = useState<string | null>(null)
@@ -47,6 +56,7 @@ export function Inicio({
       setErrorRed(null)
       if (pendientes() === 0) olvidarUltimaFinalizada()
       void cargarPlanes().catch(() => undefined) // RN-37: deja los planes listos para entrenar sin red
+      void cargarAlmacenamiento().catch(() => undefined) // RN-61
     } catch (e) {
       if (e instanceof ErrorApi && e.status === 401) return
       setErrorRed(e instanceof Error ? e.message : 'Sin conexión')
@@ -90,6 +100,15 @@ export function Inicio({
   }, [delMes, ultima, anio, mes])
 
   const primeraFecha = inicio?.primeraFecha ?? ultima?.fecha ?? null
+
+  // RN-56: el peso corporal va en pequeño en cada día del calendario
+  const pesosCalendario = useMemo(() => new Map(pesos.map((p) => {
+    const u = unidadVisible(vista, unidadDe(p))
+    return [p.fecha, textoPeso(p.peso, u, u === unidadDe(p)).replace(/ (kg|lb)$/, '')]
+  })), [pesos, vista])
+  const extraVista = useMemo(() => (ultima
+    ? [{ fecha: ultima.fecha, sesionId: ultima.sesionId, diaRutinaId: ultima.diaRutinaId, diaNombre: ultima.diaNombre }]
+    : []), [ultima])
   const activaServidor = !sesion && inicio?.sesionActiva ? inicio.sesionActiva : null
 
   async function empezar() {
@@ -152,6 +171,9 @@ export function Inicio({
       <header className="barra">
         <span className="marca">Sobrecarga</span>
         <div className="barra-acciones">
+          <button type="button" className="boton-icono" onClick={() => onIr('perfil')} aria-label="Perfil">
+            <Icono nombre="persona" />
+          </button>
           <button type="button" className="boton-icono" onClick={() => onIr('rutina')} aria-label="Rutina">
             <Icono nombre="rutina" />
           </button>
@@ -162,6 +184,15 @@ export function Inicio({
       </header>
 
       <EstadoSync />
+
+      {/* RN-61: aviso al 95 % */}
+      {almacenamiento && almacenamiento.porcentaje >= UMBRAL_AVISO && (
+        <section className="tarjeta aviso-espacio">
+          <p className="titulo-tarjeta">Almacenamiento casi lleno ({num(almacenamiento.porcentaje)} %)</p>
+          <p className="tenue">Guarda en tu teléfono las fotos que no necesites en la app y bórralas para liberar espacio.</p>
+          <button type="button" className="boton ancho" onClick={() => setLiberando(true)}>Liberar espacio</button>
+        </section>
+      )}
 
       {!inicio && cargando && (
         <section className="tarjeta centrada">
@@ -222,11 +253,15 @@ export function Inicio({
         resaltar={resaltar}
         onMes={moverMes}
         onTocar={(d) => void abrirResumen(d)}
+        pesos={pesosCalendario}
       />
       {abriendoResumen && <p className="tenue centrado">Cargando resumen…</p>}
 
-      {/* RN-54 y RN-55 */}
-      <PesoCorporal haySesion={!!sesion} />
+      {hayRutina && <VistaGeneral extra={extraVista} version={inicio} />}
+
+      {/* RN-58 */}
+      <Recordatorios haySesion={!!sesion} />
+      <LiberarEspacio abierta={liberando} onCerrar={() => setLiberando(false)} />
 
       <Hoja abierta={eligiendo} onCerrar={() => setEligiendo(false)} titulo="¿Qué día toca?">
         <div className="lista-opciones">

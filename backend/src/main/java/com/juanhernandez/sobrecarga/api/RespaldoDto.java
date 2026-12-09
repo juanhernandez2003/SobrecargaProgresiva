@@ -1,12 +1,16 @@
 package com.juanhernandez.sobrecarga.api;
 
+import com.juanhernandez.sobrecarga.dominio.Frecuencia;
 import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.Unidad;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** RN-38: todo el contenido de la base de datos, para exportar e importar. */
+/**
+ * RN-38: todo el contenido de la base de datos, para exportar e importar, menos las fotos de progreso (RN-62),
+ * que harían el archivo enorme.
+ */
 public record RespaldoDto(
         int version,
         Instant exportadoEn,
@@ -15,7 +19,8 @@ public record RespaldoDto(
         List<EjercicioDiaR> ejerciciosDia,
         List<SesionR> sesiones,
         List<SerieR> series,
-        List<PesoCorporalR> pesosCorporales) {
+        List<PesoCorporalR> pesosCorporales,
+        PerfilR perfil) {
 
     public static final int VERSION_ACTUAL = 1;
 
@@ -46,5 +51,10 @@ public record RespaldoDto(
 
     /** RN-47 (y RN-50 para el lado izquierdo). Respaldos antiguos no los traen: se importan como series normales. */
     public record DropR(double peso, int reps, Unidad unidad) {
+    }
+
+    /** RN-56 y RN-58. Null en respaldos antiguos. */
+    public record PerfilR(Double alturaCm, Frecuencia recordatorioPeso, Integer diaPeso, Frecuencia recordatorioFotos,
+                          Integer diaFotos) {
     }
 }

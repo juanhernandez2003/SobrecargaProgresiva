@@ -65,6 +65,6 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, t
 export const api = {
   get: <T>(ruta: string, timeoutMs?: number) => pedir<T>('GET', ruta, undefined, timeoutMs),
   post: <T>(ruta: string, cuerpo?: unknown) => pedir<T>('POST', ruta, cuerpo ?? {}),
-  put: <T>(ruta: string, cuerpo: unknown) => pedir<T>('PUT', ruta, cuerpo),
+  put: <T>(ruta: string, cuerpo: unknown, timeoutMs?: number) => pedir<T>('PUT', ruta, cuerpo, timeoutMs),
   del: <T>(ruta: string) => pedir<T>('DELETE', ruta),
 }

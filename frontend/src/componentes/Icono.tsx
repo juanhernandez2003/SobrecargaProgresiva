@@ -13,6 +13,12 @@ const trazos: Record<string, string> = {
   lapiz: 'M4 20h4L19 9l-4-4L4 16v4z',
   reloj: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   nube: 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z',
+  // RN-56: figura dentro de un círculo, como el ícono de accesibilidad del teléfono
+  persona:
+    'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7.6a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zM6.8 9.6l5.2 1.2 5.2-1.2M12 10.8v3.6M12 14.4l-2.4 4.4M12 14.4l2.4 4.4',
+  camara: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  compartir: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
+  comparar: 'M12 3v18M4 6h5v12H4zM15 6h5v12h-5z',
 }
 
 export function Icono({ nombre, tam = 22 }: { nombre: keyof typeof trazos | string; tam?: number }) {

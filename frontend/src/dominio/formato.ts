@@ -227,3 +227,45 @@ export function duracionEntreno(segundos: number): string {
 export function esDomingo(fecha = new Date()): boolean {
   return fecha.getDay() === 0
 }
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre',
+  'Octubre', 'Noviembre', 'Diciembre']
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/** "6 dic 2026" */
+export function fechaMedia(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number)
+  return `${d} ${MESES_CORTOS[m - 1]} ${a}`
+}
+
+/** "Domingo 6 dic 2026" */
+export function fechaLarga(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number)
+  const dia = DIAS_LARGOS[new Date(a, m - 1, d).getDay()]
+  return `${dia[0].toUpperCase()}${dia.slice(1)} ${fechaMedia(iso)}`
+}
+
+/** "2026-12" → "Diciembre 2026" */
+export function mesAnio(clave: string): string {
+  const [a, m] = clave.split('-').map(Number)
+  return `${MESES_LARGOS[m - 1]} ${a}`
+}
+
+export const mesCorto = (m: number) => MESES_CORTOS[m][0].toUpperCase() + MESES_CORTOS[m].slice(1)
+
+/** "350 KB", "2.4 MB", "1 GB" */
+export function tamano(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${num(Math.round(bytes / 1024 / 1024 * 10) / 10)} MB`
+  return `${num(Math.round(bytes / 1024 / 1024 / 1024 * 10) / 10)} GB`
+}
+
+/** "3 días", "5 semanas", "4 meses", "1 año" (aproximado, para comparar fotos) */
+export function lapso(dias: number): string {
+  if (dias < 14) return `${dias} ${dias === 1 ? 'día' : 'días'}`
+  if (dias < 60) return `${Math.round(dias / 7)} semanas`
+  if (dias < 365) return `${Math.round(dias / 30.4)} meses`
+  const anios = Math.round((dias / 365) * 10) / 10
+  return `${num(anios)} ${anios === 1 ? 'año' : 'años'}`
+}

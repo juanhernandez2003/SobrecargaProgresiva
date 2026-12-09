@@ -182,3 +182,37 @@ export interface PesoCorporalDto {
   peso: number
   unidad?: Unidad | null
 }
+
+/** RN-58: cada cuánto se recuerda registrar algo. */
+export type Frecuencia = 'NUNCA' | 'SEMANAL' | 'QUINCENAL' | 'MENSUAL'
+
+/** RN-56 y RN-58. Días en ISO: lunes = 1 … domingo = 7. */
+export interface PerfilDto {
+  alturaCm: number | null
+  recordatorioPeso: Frecuencia
+  diaPeso: number
+  recordatorioFotos: Frecuencia
+  diaFotos: number
+}
+
+/** RN-59: de qué lado es la foto; null = sin etiqueta. */
+export type EtiquetaFoto = 'FRENTE' | 'PERFIL' | 'ESPALDA' | 'OTRA'
+
+export interface FotoDto {
+  id: string
+  fecha: string
+  etiqueta: EtiquetaFoto | null
+  ancho: number
+  alto: number
+  bytes: number
+  creadaEn: string
+}
+
+/** RN-61 */
+export interface AlmacenamientoDto {
+  usadoBytes: number
+  limiteBytes: number
+  fotosBytes: number
+  fotos: number
+  porcentaje: number
+}

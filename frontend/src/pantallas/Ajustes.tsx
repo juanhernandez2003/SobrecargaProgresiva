@@ -1,9 +1,12 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, guardarClave, obtenerClave } from '../api/cliente'
 import { avisar } from '../componentes/Aviso'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
+import type { Frecuencia } from '../api/tipos'
 import { hoyIso } from '../dominio/formato'
+import { NOMBRE_DIA, NOMBRE_FRECUENCIA } from '../dominio/recordatorios'
+import { cargarPerfil, guardarPerfil, usePerfil } from '../estado/perfil'
 import { errores, limpiarErrores, pendientes, procesar, suscribirCola } from '../estado/cola'
 import { descartarSesion, useSesion } from '../estado/sesion'
 
@@ -69,6 +72,8 @@ export function Ajustes({ onVolver }: { onVolver: () => void }) {
         </div>
         <span className="barra-hueco" />
       </header>
+
+      <Recordatorios />
 
       <section className="tarjeta">
         <h2 className="titulo-seccion">Sincronización</h2>
@@ -169,5 +174,39 @@ export function Ajustes({ onVolver }: { onVolver: () => void }) {
         </div>
       </Hoja>
     </main>
+  )
+}
+
+/** RN-58: cada cuánto y qué día recordar el peso corporal y las fotos de progreso. */
+function Recordatorios() {
+  const perfil = usePerfil()
+  useEffect(() => {
+    void cargarPerfil().catch(() => undefined)
+  }, [])
+  const fila = (titulo: string, frecuencia: Frecuencia, dia: number, cambiar: (f: Frecuencia, d: number) => void) => (
+    <div className="recordatorio-fila">
+      <span className="recordatorio-nombre">{titulo}</span>
+      <div className="recordatorio-opciones selector-vista">
+        <select value={frecuencia} aria-label={`Frecuencia: ${titulo}`} onChange={(e) => cambiar(e.target.value as Frecuencia, dia)}>
+          {(Object.keys(NOMBRE_FRECUENCIA) as Frecuencia[]).map((f) => <option key={f} value={f}>{NOMBRE_FRECUENCIA[f]}</option>)}
+        </select>
+        {frecuencia !== 'NUNCA' && (
+          <select value={dia} aria-label={`Día: ${titulo}`} onChange={(e) => cambiar(frecuencia, Number(e.target.value))}>
+            {[7, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{NOMBRE_DIA[d]}</option>)}
+          </select>
+        )}
+      </div>
+    </div>
+  )
+  return (
+    <section className="tarjeta">
+      <h2 className="titulo-seccion">Recordatorios</h2>
+      <p className="tenue pequeno">
+        Aparecen al abrir la app el día elegido. Si ese día no la abres, aparecen la próxima vez; "Ahora no" los deja
+        para el siguiente.
+      </p>
+      {fila('Peso corporal', perfil.recordatorioPeso, perfil.diaPeso, (f, d) => guardarPerfil({ recordatorioPeso: f, diaPeso: d }))}
+      {fila('Fotos de progreso', perfil.recordatorioFotos, perfil.diaFotos, (f, d) => guardarPerfil({ recordatorioFotos: f, diaFotos: d }))}
+    </section>
   )
 }

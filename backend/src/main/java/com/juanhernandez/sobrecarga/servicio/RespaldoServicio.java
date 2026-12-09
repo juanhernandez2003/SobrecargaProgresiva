@@ -5,6 +5,7 @@ import com.juanhernandez.sobrecarga.api.RespaldoDto.DiaR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.DropR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.EjercicioDiaR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.EjercicioR;
+import com.juanhernandez.sobrecarga.api.RespaldoDto.PerfilR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.PesoCorporalR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SerieR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SesionR;
@@ -14,12 +15,14 @@ import com.juanhernandez.sobrecarga.modelo.DropSerie;
 import com.juanhernandez.sobrecarga.modelo.Ejercicio;
 import com.juanhernandez.sobrecarga.modelo.EjercicioDia;
 import com.juanhernandez.sobrecarga.modelo.LadoSerie;
+import com.juanhernandez.sobrecarga.modelo.Perfil;
 import com.juanhernandez.sobrecarga.modelo.PesoCorporal;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioDiaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.PerfilRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.PesoCorporalRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
@@ -39,11 +42,13 @@ public class RespaldoServicio {
     private final SesionRepositorio sesiones;
     private final SerieRepositorio series;
     private final PesoCorporalRepositorio pesos;
+    private final PerfilRepositorio perfiles;
 
     public RespaldoServicio(EjercicioRepositorio ejercicios, DiaRutinaRepositorio dias,
                             EjercicioDiaRepositorio ejerciciosDia, SesionRepositorio sesiones,
-                            SerieRepositorio series, PesoCorporalRepositorio pesos) {
+                            SerieRepositorio series, PesoCorporalRepositorio pesos, PerfilRepositorio perfiles) {
         this.pesos = pesos;
+        this.perfiles = perfiles;
         this.ejercicios = ejercicios;
         this.dias = dias;
         this.ejerciciosDia = ejerciciosDia;
@@ -72,7 +77,9 @@ public class RespaldoServicio {
                         s.getIzquierda() == null ? null : new DropR(s.getIzquierda().peso(), s.getIzquierda().reps(),
                                 s.getIzquierda().unidad()))).toList(),
                 pesos.findAll().stream().map(p -> new PesoCorporalR(p.getFecha(), p.getPeso(), p.getUnidad(),
-                        p.getRegistradoEn())).toList());
+                        p.getRegistradoEn())).toList(),
+                perfiles.findById(Perfil.ID).map(p -> new PerfilR(p.getAlturaCm(), p.getRecordatorioPeso(),
+                        p.getDiaPeso(), p.getRecordatorioFotos(), p.getDiaFotos())).orElse(null));
     }
 
     /** Reemplaza TODO el contenido por el del respaldo. */
@@ -127,6 +134,14 @@ public class RespaldoServicio {
                 .map(p -> new PesoCorporal(p.fecha(), p.peso(), p.unidad(),
                         p.registradoEn() != null ? p.registradoEn() : Instant.now()))
                 .toList());
+        // RN-62: las fotos no viajan en el respaldo, así que importar no las toca. El perfil sí.
+        if (respaldo.perfil() != null) {
+            PerfilR r = respaldo.perfil();
+            Perfil perfil = perfiles.findById(Perfil.ID).orElseGet(Perfil::porDefecto);
+            perfil.actualizar(r.alturaCm(), r.recordatorioPeso(), r.diaPeso() == null ? Perfil.DOMINGO : r.diaPeso(),
+                    r.recordatorioFotos(), r.diaFotos() == null ? Perfil.DOMINGO : r.diaFotos());
+            perfiles.save(perfil);
+        }
     }
 
     private static <T> List<T> lista(List<T> valores) {

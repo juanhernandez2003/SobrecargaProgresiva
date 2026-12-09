@@ -7,10 +7,11 @@ import { sesionActual, type UltimaFinalizada } from './estado/sesion'
 import { Ajustes } from './pantallas/Ajustes'
 import { Ejercicio } from './pantallas/Ejercicio'
 import { Inicio } from './pantallas/Inicio'
+import { Perfil } from './pantallas/Perfil'
 import { Rutina } from './pantallas/Rutina'
 import { Sesion } from './pantallas/Sesion'
 
-type Pantalla = 'inicio' | 'sesion' | 'ejercicio' | 'rutina' | 'ajustes'
+type Pantalla = 'inicio' | 'sesion' | 'ejercicio' | 'rutina' | 'ajustes' | 'perfil'
 
 function pantallaInicial(): Pantalla {
   const s = sesionActual()
@@ -58,6 +59,7 @@ export default function App() {
       {pantalla === 'sesion' && <Sesion onAbrirEjercicio={() => setPantalla('ejercicio')} onTerminada={terminada} />}
       {pantalla === 'ejercicio' && <Ejercicio onVolver={irLista} />}
       {pantalla === 'rutina' && <Rutina onVolver={() => setPantalla('inicio')} />}
+      {pantalla === 'perfil' && <Perfil onVolver={() => setPantalla('inicio')} />}
       {pantalla === 'ajustes' && <Ajustes onVolver={() => setPantalla(sesionActual() ? 'sesion' : 'inicio')} />}
       <Avisos />
     </>
