@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { LadoDto, Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
 import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
+import { TransicionCompacta, transicionDe } from '../componentes/DescansoEntreEjercicios'
 import { dropDesde, EditorDrops, validarDrops, type DropForm } from '../componentes/EditorDrops'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
@@ -13,7 +14,7 @@ import {
 } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
-  borrarSerie, editarSerie, empezarSeries, planeadas, registrarSerie, serieAdicional, seriesDe, terminarDescanso,
+  borrarSerie, editarSerie, empezarSeries, planeadas, registrarSerie, segundosTransicion, serieAdicional, seriesDe, terminarDescanso,
   terminarEjercicio, useSesion, volverALista, type SesionLocal,
 } from '../estado/sesion'
 import { useVista } from '../estado/vista'
@@ -109,7 +110,8 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
   const [editando, setEditando] = useState<SerieDto | null>(null)
   const [confirmarFin, setConfirmarFin] = useState(false)
   useMantenerPantalla()
-  useTic(sesion?.actual?.fase === 'descanso')
+  // RN-64: en la previa también corre el descanso entre ejercicios
+  useTic(sesion?.actual?.fase === 'descanso' || (sesion?.actual?.fase === 'previa' && !!sesion?.transicion))
 
   const actual = sesion?.actual
   const p = sesion?.plan.find((x) => x.ejercicioId === actual?.ejercicioId)
@@ -166,6 +168,9 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
         )}
       </header>
 
+      {fase === 'previa' && sesion.transicion && sesion.transicion.tras !== p.ejercicioId && (
+        <TransicionCompacta seg={segundosTransicion(sesion) ?? 0} vezPasada={transicionDe(p.anterior?.series ?? [])} />
+      )}
       {fase === 'previa' && <Previa p={p} hoy={hoy} n={n} vista={vista} />}
       {fase === 'serie' && <FormSerie key={n} p={p} hoy={hoy} n={n} vista={vista} />}
       {fase === 'descanso' && <Descanso sesion={sesion} p={p} n={n} vista={vista} />}

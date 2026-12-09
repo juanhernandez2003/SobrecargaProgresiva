@@ -75,7 +75,7 @@ public class RespaldoServicio {
                         s.getRegistradaEn(), s.getUnidad(), s.getDrops().stream()
                         .map(d -> new DropR(d.getPeso(), d.getReps(), d.getUnidad())).toList(),
                         s.getIzquierda() == null ? null : new DropR(s.getIzquierda().peso(), s.getIzquierda().reps(),
-                                s.getIzquierda().unidad()))).toList(),
+                                s.getIzquierda().unidad()), s.getTransicionSeg())).toList(),
                 pesos.findAll().stream().map(p -> new PesoCorporalR(p.getFecha(), p.getPeso(), p.getUnidad(),
                         p.getRegistradoEn())).toList(),
                 perfiles.findById(Perfil.ID).map(p -> new PerfilR(p.getAlturaCm(), p.getRecordatorioPeso(),
@@ -127,6 +127,7 @@ public class RespaldoServicio {
                                     .toList(),
                             s.izquierda() == null ? null
                                     : new LadoSerie(s.izquierda().peso(), s.izquierda().reps(), s.izquierda().unidad()));
+                    serie.cambiarTransicion(s.transicionSeg());
                     return serie;
                 })
                 .toList());

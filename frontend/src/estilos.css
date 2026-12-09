@@ -779,3 +779,34 @@ button.fila-serie:active { opacity: 0.7; }
 .recordatorio-fila { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
 .recordatorio-nombre { font-weight: 600; }
 .recordatorio-opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Descanso entre ejercicios (RN-64) ---------- */
+.transicion { align-items: center; text-align: center; padding: 20px 16px; gap: 8px; border-color: color-mix(in srgb, var(--acento) 40%, var(--borde)); }
+.transicion-reloj { position: relative; display: grid; place-items: center; margin: 4px 0; }
+.transicion-tiempo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.anillo-fondo { fill: none; stroke: var(--superficie-2); stroke-width: 6; }
+.anillo-avance {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke 300ms ease-out;
+}
+.anillo.pasado .anillo-avance { stroke: var(--ambar); }
+.transicion .boton { margin-top: 6px; }
+.transicion-compacta { flex-direction: row; align-items: center; gap: 14px; }
+.transicion-reloj.chico { margin: 0; flex: none; }
+.transicion-tiempo-chico { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ejercicio-detalle svg { vertical-align: -1px; }
+@media (prefers-reduced-motion: reduce) {
+  .anillo-avance { transition: none; }
+}

@@ -42,7 +42,7 @@ public record RespaldoDto(
 
     public record SerieR(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
                          Integer descansoSeg, boolean adicional, Instant registradaEn, Unidad unidad,
-                         List<DropR> drops, DropR izquierda) {
+                         List<DropR> drops, DropR izquierda, Integer transicionSeg) {
     }
 
     /** RN-54. Null en respaldos antiguos. */

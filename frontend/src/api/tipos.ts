@@ -36,6 +36,8 @@ export interface SerieDto {
   /** RN-47: bajadas del dropset, en orden. Vacío o ausente en una serie normal. */
   drops?: DropDto[] | null
   izquierda?: LadoDto | null
+  /** RN-64: en la primera serie de un ejercicio, el descanso desde el ejercicio anterior (segundos). */
+  transicionSeg?: number | null
 }
 
 export interface DiaCiclo {

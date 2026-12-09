@@ -50,6 +50,10 @@ public class Serie {
     @Column(name = "descanso_seg")
     private Integer descansoSeg;
 
+    /** RN-64: en la primera serie de un ejercicio, el descanso desde la última serie del ejercicio anterior. */
+    @Column(name = "transicion_seg")
+    private Integer transicionSeg;
+
     @Column(nullable = false)
     private boolean adicional;
 
@@ -152,6 +156,14 @@ public class Serie {
     /** RN-50: null si la serie no es unilateral. */
     public LadoSerie getIzquierda() {
         return pesoIzq == null || repsIzq == null ? null : new LadoSerie(pesoIzq, repsIzq, Unidad.oKg(unidadIzq));
+    }
+
+    public Integer getTransicionSeg() {
+        return transicionSeg;
+    }
+
+    public void cambiarTransicion(Integer transicionSeg) {
+        this.transicionSeg = transicionSeg;
     }
 
     public List<DropSerie> getDrops() {

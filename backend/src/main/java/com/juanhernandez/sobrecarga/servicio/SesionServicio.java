@@ -80,6 +80,8 @@ public class SesionServicio {
         serie.actualizar(req.numero(), req.peso(), req.reps(),
                 ReglasRegistro.normalizarDescanso(req.descansoSeg()), req.adicional(), req.unidad(), drops,
                 izquierda);
+        // RN-64: como el descanso entre series, más de 30 min se toma como olvido y se guarda sin dato
+        serie.cambiarTransicion(ReglasRegistro.normalizarDescanso(req.transicionSeg()));
         return SerieDto.de(series.save(serie));
     }
 

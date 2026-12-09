@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-63 reglas en 19 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+64 reglas en 20 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -38,7 +38,7 @@
 
 - **RN-21** El cronómetro guarda el instante en que empezó y calcula la diferencia: sigue siendo exacto aunque se bloquee el teléfono o se cierre la app.
 - **RN-22** Al tocar "Empezar serie n", el cronómetro para y el descanso se guarda, en segundos, en la serie que lo precedió.
-- **RN-23** No se registra descanso después de la última serie ni entre ejercicios. Si se termina un ejercicio durante un descanso, ese descanso se descarta.
+- **RN-23** No se registra descanso entre series después de la última serie; lo que pasa entre ese momento y el siguiente ejercicio es el descanso entre ejercicios (RN-64). Si se termina un ejercicio durante un descanso entre series, ese descanso se descarta.
 - **RN-24** Un descanso de más de 30 minutos se considera un olvido y se guarda sin dato.
 
 ## F. Sobrecarga progresiva
@@ -121,3 +121,7 @@
 ## S. Vista general
 
 - **RN-63** Debajo del calendario del inicio hay una vista general de 3 meses, 6 meses o 1 año: una columna por semana y un cuadro por día, pintado con el color del día de rutina que entrenaste. Dice cuántos entrenos hubo, cuántos por semana y cuántos de cada día de rutina. La elección del periodo se recuerda.
+
+## T. Descanso entre ejercicios
+
+- **RN-64** El descanso entre ejercicios se mide desde la última serie de un ejercicio hasta que tocas "Empezar" en otro, y se guarda con la primera serie que registres después (columna `serie.transicion_seg`). Más de 30 minutos cuenta como olvido y se guarda sin dato (como RN-24). Si vuelves a abrir el mismo ejercicio, ese descanso se descarta; si terminas un ejercicio sin registrar series, el reloj sigue corriendo. Se ve en cuatro sitios: en la lista de la sesión, una tarjeta con un anillo que se llena hasta lo que descansaste la vez pasada (3:00 si no hay dato) y se pone ámbar al pasarte, con el botón "Siguiente: X"; en la previa del siguiente ejercicio, una tarjeta compacta que avisa que se detiene al tocar "Empezar"; en cada ejercicio, "m:ss de descanso antes de empezarlo"; y en el resumen, el total y el promedio, comparados con la vez pasada.

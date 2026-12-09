@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Comparacion } from '../componentes/Comparacion'
+import { TarjetaTransicion, transicionDe } from '../componentes/DescansoEntreEjercicios'
 import { EstadoSync } from '../componentes/EstadoSync'
 import { Icono } from '../componentes/Icono'
 import { Hoja } from '../componentes/Hoja'
@@ -9,7 +10,8 @@ import { useVista } from '../estado/vista'
 import { colorDia, mmss, reloj, resumenAnterior, resumenSeries } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
-  abrirEjercicio, estadoEjercicio, finalizarSesion, hayEjercicioEnCurso, planeadas, segundosEntreno, seriesDe, useSesion,
+  abrirEjercicio, estadoEjercicio, finalizarSesion, hayEjercicioEnCurso, planeadas, segundosEntreno, segundosTransicion,
+  seriesDe, siguienteEjercicio, useSesion,
   type UltimaFinalizada,
 } from '../estado/sesion'
 
@@ -40,6 +42,8 @@ export function Sesion({
   // RN-53: tiempo de entreno, del primer "Empezar" de un ejercicio al final del último
   const entreno = segundosEntreno(sesion)
   const entrenoCorre = entreno !== null && (hayEjercicioEnCurso(sesion) || !sesion.entrenoFin)
+  // RN-64: descanso entre ejercicios en marcha
+  const transicion = segundosTransicion(sesion)
 
   function terminar() {
     // RN-34: advertencia si faltan ejercicios o no hay series
@@ -81,6 +85,18 @@ export function Sesion({
         <SelectorVista />
       </div>
 
+      {transicion !== null && (
+        <TarjetaTransicion
+          seg={transicion}
+          tras={sesion.plan.find((p) => p.ejercicioId === sesion.transicion?.tras)}
+          siguiente={siguienteEjercicio(sesion)}
+          onIr={(p) => {
+            abrirEjercicio(p.ejercicioId)
+            onAbrirEjercicio()
+          }}
+        />
+      )}
+
       <ul className="lista-ejercicios">
         {sesion.plan.map((p) => {
           const estado = estadoEjercicio(sesion, p.ejercicioId)
@@ -114,6 +130,11 @@ export function Sesion({
                 {hoy.length > 0 && (
                   <p className="ejercicio-detalle">
                     <span className="tenue">Hoy</span> {resumenSeries(hoy, vista, p.medida ?? 'REPS')}
+                  </p>
+                )}
+                {transicionDe(hoy) !== null && (
+                  <p className="ejercicio-detalle tenue pequeno">
+                    <Icono nombre="reloj" tam={12} /> {mmss(transicionDe(hoy)!)} de descanso antes de empezarlo
                   </p>
                 )}
               </button>

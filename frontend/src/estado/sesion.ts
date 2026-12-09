@@ -32,6 +32,12 @@ export interface SesionLocal {
   entrenoInicio?: number | null
   /** RN-53: ms en que se terminó el último ejercicio. */
   entrenoFin?: number | null
+  /** RN-64: última serie registrada (para saber desde cuándo corre el descanso entre ejercicios). */
+  ultimaSerie?: { ejercicioId: string; en: number } | null
+  /** RN-64: descanso entre ejercicios en marcha: desde la última serie del ejercicio `tras`. */
+  transicion?: { desde: number; tras: string } | null
+  /** RN-64: descanso ya medido (al tocar "Empezar"), que se guarda con la primera serie de ese ejercicio. */
+  transicionPendiente?: { ejercicioId: string; desde: number; hasta: number; tras: string } | null
 }
 
 /** Lo último terminado en este teléfono, para el calendario y el día sugerido mientras se sincroniza. */
@@ -97,6 +103,16 @@ export function segundosEntreno(s: SesionLocal, ahora = Date.now()): number | nu
   return Math.max(0, ((corriendo ? ahora : s.entrenoFin!) - s.entrenoInicio) / 1000)
 }
 
+/** RN-64: segundos del descanso entre ejercicios en marcha, o null si no hay. */
+export function segundosTransicion(s: SesionLocal, ahora = Date.now()): number | null {
+  return s.transicion ? Math.max(0, (ahora - s.transicion.desde) / 1000) : null
+}
+
+/** RN-64: el siguiente ejercicio sugerido: el primero del plan que no esté terminado (ni sea el que acabó). */
+export function siguienteEjercicio(s: SesionLocal): PlanEjercicio | null {
+  return s.plan.find((p) => !s.terminados.includes(p.ejercicioId) && p.ejercicioId !== s.transicion?.tras) ?? null
+}
+
 export type EstadoEjercicio = 'pendiente' | 'en_curso' | 'terminado'
 
 export function estadoEjercicio(s: SesionLocal, ejercicioId: string): EstadoEjercicio {
@@ -114,6 +130,7 @@ function cuerpoSerie(x: SerieDto) {
     descansoSeg: x.descansoSeg, adicional: x.adicional, unidad: x.unidad ?? 'KG',
     drops: (x.drops ?? []).map((d) => ({ peso: d.peso, reps: d.reps, unidad: d.unidad ?? 'KG' })),
     izquierda: x.izquierda ? { peso: x.izquierda.peso, reps: x.izquierda.reps, unidad: x.izquierda.unidad ?? 'KG' } : null,
+    transicionSeg: x.transicionSeg ?? null,
   }
 }
 
@@ -157,8 +174,18 @@ export function abrirEjercicio(ejercicioId: string): void {
 
 export function empezarSeries(): void {
   if (!estado?.actual) return
-  // RN-53: el primer "Empezar" arranca el tiempo de entreno
-  cambiar({ ...estado, entrenoInicio: estado.entrenoInicio ?? Date.now(), actual: { ...estado.actual, fase: 'serie' } })
+  const ahora = Date.now()
+  const id = estado.actual.ejercicioId
+  const t = estado.transicion
+  cambiar({
+    ...estado,
+    // RN-53: el primer "Empezar" arranca el tiempo de entreno
+    entrenoInicio: estado.entrenoInicio ?? ahora,
+    // RN-64: "Empezar" en otro ejercicio detiene el descanso entre ejercicios; reabrir el mismo lo descarta
+    transicion: null,
+    transicionPendiente: t && t.tras !== id ? { ejercicioId: id, desde: t.desde, hasta: ahora, tras: t.tras } : null,
+    actual: { ...estado.actual, fase: 'serie' },
+  })
 }
 
 /**
@@ -174,14 +201,20 @@ export function registrarSerie(
   if (!p) return
   const hechas = seriesDe(estado, p.ejercicioId)
   const numero = hechas.length + 1
+  // RN-64: la primera serie tras "Empezar" lleva el descanso entre ejercicios (más de 30 min = olvido, sin dato)
+  const pendiente = estado.transicionPendiente?.ejercicioId === p.ejercicioId ? estado.transicionPendiente : null
+  const transicionSeg = pendiente ? Math.round((pendiente.hasta - pendiente.desde) / 1000) : null
   const serie: SerieDto = {
     id: uuid(), sesionId: estado.id, ejercicioId: p.ejercicioId, numero, peso: pesoKg, reps, descansoSeg: null,
     adicional: numero > planeadas(p), unidad, drops, izquierda,
+    transicionSeg: transicionSeg !== null && transicionSeg <= DESCANSO_MAXIMO_SEG ? transicionSeg : null,
   }
   const ultimaPlaneadaOMas = numero >= planeadas(p)
   cambiar({
     ...estado,
     series: [...estado.series, serie],
+    ultimaSerie: { ejercicioId: p.ejercicioId, en: Date.now() },
+    transicionPendiente: pendiente ? null : estado.transicionPendiente ?? null,
     // RN-33: una serie nueva reabre un ejercicio que estaba terminado
     terminados: estado.terminados.filter((e) => e !== p.ejercicioId),
     actual: ultimaPlaneadaOMas
@@ -222,9 +255,20 @@ export function terminarEjercicio(): void {
   if (!estado?.actual) return
   const id = estado.actual.ejercicioId
   const conSeries = seriesDe(estado, id).length > 0
+  const ahora = Date.now()
+  const pend = estado.transicionPendiente
   cambiar({
     ...estado,
     terminados: conSeries ? [...estado.terminados.filter((e) => e !== id), id] : estado.terminados,
+    // RN-64: el descanso entre ejercicios corre desde la última serie de este ejercicio. Si se termina sin
+    // series, el descanso que venía corriendo sigue como si no se hubiera empezado.
+    // Terminar un ejercicio en el que no se agregó nada (p. ej. uno ya hecho) no reinicia el descanso.
+    transicion: conSeries
+      ? estado.ultimaSerie?.ejercicioId === id
+        ? { desde: estado.ultimaSerie.en, tras: id }
+        : estado.transicion ?? { desde: ahora, tras: id }
+      : pend?.ejercicioId === id ? { desde: pend.desde, tras: pend.tras } : estado.transicion ?? null,
+    transicionPendiente: !conSeries && pend?.ejercicioId === id ? null : pend ?? null,
     // RN-53: terminar un ejercicio con series marca el final del entreno (hasta que se termine otro)
     entrenoFin: conSeries ? Date.now() : estado.entrenoFin ?? null,
     actual: null,

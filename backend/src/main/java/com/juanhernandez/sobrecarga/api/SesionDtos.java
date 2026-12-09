@@ -50,11 +50,12 @@ public final class SesionDtos {
      */
     public record SerieDto(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
                            Integer descansoSeg, boolean adicional, Unidad unidad, List<DropDto> drops,
-                           LadoDto izquierda) {
+                           LadoDto izquierda, Integer transicionSeg) {
         public static SerieDto de(Serie s) {
             return new SerieDto(s.getId(), s.getSesionId(), s.getEjercicioId(), s.getNumero(), s.getPeso(),
                     s.getReps(), s.getDescansoSeg(), s.isAdicional(), s.getUnidad(),
-                    s.getDrops().stream().map(DropDto::de).toList(), LadoDto.de(s.getIzquierda()));
+                    s.getDrops().stream().map(DropDto::de).toList(), LadoDto.de(s.getIzquierda()),
+                    s.getTransicionSeg());
         }
     }
 
@@ -108,6 +109,7 @@ public final class SesionDtos {
     /**
      * RN-18: peso 0–1000 kg, reps 1–200 (o segundos hasta 10 h en ejercicios por tiempo, RN-45; lo valida el
      * servicio). RN-39: `peso` en kg; `unidad` (null = kg) es la del registro. RN-47: hasta 5 bajadas de dropset.
+     * RN-64: `transicionSeg` = descanso entre ejercicios, solo en la primera serie de un ejercicio.
      */
     public record GuardarSerieRequest(
             @NotBlank @Size(max = 36) String sesionId,
@@ -119,6 +121,7 @@ public final class SesionDtos {
             boolean adicional,
             Unidad unidad,
             @Size(max = 5) List<@Valid DropDto> drops,
-            @Valid LadoDto izquierda) {
+            @Valid LadoDto izquierda,
+            Integer transicionSeg) {
     }
 }
