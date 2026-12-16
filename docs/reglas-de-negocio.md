@@ -125,3 +125,7 @@
 ## T. Descanso entre ejercicios
 
 - **RN-64** El descanso entre ejercicios se mide desde la última serie de un ejercicio hasta que tocas "Empezar" en otro, y se guarda con la primera serie que registres después (columna `serie.transicion_seg`). Más de 30 minutos cuenta como olvido y se guarda sin dato (como RN-24). Si vuelves a abrir el mismo ejercicio, ese descanso se descarta; si terminas un ejercicio sin registrar series, el reloj sigue corriendo. Se ve en cuatro sitios: en la lista de la sesión, una tarjeta con un anillo que se llena hasta lo que descansaste la vez pasada (3:00 si no hay dato) y se pone ámbar al pasarte, con el botón "Siguiente: X"; en la previa del siguiente ejercicio, una tarjeta compacta que avisa que se detiene al tocar "Empezar"; en cada ejercicio, "m:ss de descanso antes de empezarlo"; y en el resumen, el total y el promedio, comparados con la vez pasada.
+
+## U. Widget del iPhone
+
+- **RN-65** El widget de la pantalla de inicio muestra qué día de rutina toca (RN-07) y qué días de la semana entrenaste. Lee `GET /api/widget`, que es público porque un widget no puede guardar la API key de forma segura: cualquiera con el enlace puede verlo. Por eso solo devuelve los nombres de los días del ciclo, la posición del sugerido y, de las últimas 5 semanas, la fecha, el nombre y la posición de cada sesión terminada. Nunca pesos, reps, ejercicios, fotos, peso corporal ni identificadores. Todo lo demás de la API sigue pidiendo la clave.
