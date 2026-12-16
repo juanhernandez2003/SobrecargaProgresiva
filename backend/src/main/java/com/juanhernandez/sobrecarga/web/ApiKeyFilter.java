@@ -35,11 +35,20 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String ruta = request.getRequestURI();
+        String ruta = rutaDecodificada(request);
         return clave.length == 0
                 || !ruta.startsWith("/api/")
                 || ruta.equals("/api/salud")
                 || "OPTIONS".equalsIgnoreCase(request.getMethod());
+    }
+
+    /**
+     * La ruta ya decodificada y sin parámetros (;x), como la ve Spring al elegir el controlador. Con getRequestURI(),
+     * que viene tal cual la escribió el cliente, /%61pi/inicio o /api;x/inicio se saltaban la clave.
+     */
+    private static String rutaDecodificada(HttpServletRequest request) {
+        String info = request.getPathInfo();
+        return info == null ? request.getServletPath() : request.getServletPath() + info;
     }
 
     @Override
