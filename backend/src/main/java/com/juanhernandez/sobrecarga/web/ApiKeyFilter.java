@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Protección mínima sin login: toda ruta /api/** (salvo /api/salud) exige el header X-API-Key con el valor de
- * APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige nada.
+ * Protección mínima sin login: toda ruta /api/** (salvo /api/salud y el GET de /api/widget, RN-65) exige el
+ * header X-API-Key con el valor de APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige nada.
  */
 @Component
 public class ApiKeyFilter extends OncePerRequestFilter {
@@ -39,6 +39,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         return clave.length == 0
                 || !ruta.startsWith("/api/")
                 || ruta.equals("/api/salud")
+                || (ruta.equals("/api/widget") && "GET".equalsIgnoreCase(request.getMethod()))
                 || "OPTIONS".equalsIgnoreCase(request.getMethod());
     }
 
