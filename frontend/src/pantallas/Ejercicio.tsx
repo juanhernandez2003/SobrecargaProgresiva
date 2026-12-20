@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react'
 import type { LadoDto, Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
+import { CambiarEjercicio } from '../componentes/CambiarEjercicio'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
+import { CampoPesoMixto, leerPesoMixto, partesIniciales } from '../componentes/CampoPesoMixto'
 import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
 import { TransicionCompacta, transicionDe } from '../componentes/DescansoEntreEjercicios'
 import { dropDesde, EditorDrops, validarDrops, type DropForm } from '../componentes/EditorDrops'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { SelectorVista } from '../componentes/SelectorVista'
+import { TarjetaEstancamiento, TarjetaSugerencia, textoMeta } from '../componentes/Sugerencia'
 import { Stepper } from '../componentes/Stepper'
 import {
   duracion, duracionEditable, etiquetaUnidad, fechaCorta, leerDuracion, leerNumero, mmss, numPeso, textoObjetivo, textoPeso,
   textoSerie, unidadDe, unidadVisible, type Vista,
 } from '../dominio/formato'
+import { leerDesglose, escribirDesglose, totalKg } from '../dominio/desglose'
+import { estancado, PASO_PESO, pesoSegunSugerencia, sugerencia, type Sugerencia } from '../dominio/progresion'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
-  borrarSerie, editarSerie, empezarSeries, planeadas, registrarSerie, segundosTransicion, serieAdicional, seriesDe, terminarDescanso,
+  alternarDescarga, borrarSerie, editarSerie, empezarSeries, planeadas, registrarSerie, segundosTransicion, serieAdicional, seriesDe, terminarDescanso,
   terminarEjercicio, useSesion, volverALista, type SesionLocal,
 } from '../estado/sesion'
 import { useVista } from '../estado/vista'
@@ -33,23 +38,47 @@ function validar(peso: ValorPeso, cantidadTxt: string, medida: Medida): { pesoKg
   return { pesoKg, reps }
 }
 
+/** RN-68: como `validar`, con el peso armado por partes. */
+function validarMixto(partes: ValorPeso[], cantidadTxt: string, medida: Medida) {
+  const peso = leerPesoMixto(partes)
+  const reps = medida === 'TIEMPO' ? leerDuracion(cantidadTxt) : leerNumero(cantidadTxt)
+  if (peso === null || reps === null) return null
+  const max = medida === 'TIEMPO' ? TIEMPO_MAX_SEG : REPS_MAX
+  if (!Number.isInteger(reps) || reps < 1 || reps > max) return null
+  return { ...peso, reps }
+}
+
 type Lado = 'izq' | 'der'
 
 /**
  * RN-16 y RN-40: de dónde salen el peso y la unidad precargados de la serie n (vienen juntos).
  * RN-52: en un ejercicio unilateral, cada lado sale del mismo lado de esa serie (si la serie era bilateral, de ella).
  */
-function pesoSugerido(p: PlanEjercicio, hoy: SerieDto[], n: number, lado: Lado = 'der'): { pesoKg: number; unidad: Unidad } {
+function pesoSugerido(
+  p: PlanEjercicio, hoy: SerieDto[], n: number, lado: Lado = 'der', sug: Sugerencia | null = null,
+): { pesoKg: number; unidad: Unidad; desglose: string | null } {
   const anterior = p.anterior?.series ?? []
   const fuente = anterior[n - 1] ?? hoy[hoy.length - 1] ?? anterior[anterior.length - 1]
   const valor: LadoDto | undefined = lado === 'izq' && fuente?.izquierda ? fuente.izquierda : fuente
-  if (valor) return { pesoKg: valor.peso, unidad: unidadDe(valor) }
-  return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG' }
+  if (!valor) return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG', desglose: null }
+  const unidad = unidadDe(valor)
+  const desglose = lado === 'der' && !fuente?.izquierda ? fuente?.desglose ?? null : null
+  // RN-65: la serie n de la vez pasada, con un disco más (o 10 % menos en descarga, RN-66) si toca
+  const cambiado = fuente === anterior[n - 1] ? pesoSegunSugerencia(sug, n, valor.peso, unidad) : null
+  if (cambiado === null) return { pesoKg: valor.peso, unidad, desglose }
+  const partes = leerDesglose(desglose)
+  if (partes && sug?.tipo === 'subir') {
+    // RN-68: con pesos sumados, el disco de más va en la última parte, en su unidad
+    const ultima = partes[partes.length - 1]
+    const nuevas = [...partes.slice(0, -1), { ...ultima, valor: ultima.valor + PASO_PESO[ultima.unidad] }]
+    return { pesoKg: totalKg(nuevas), unidad, desglose: escribirDesglose(nuevas) }
+  }
+  return { pesoKg: cambiado, unidad, desglose: null }
 }
 
 /** RN-17 y RN-45: reps (o tiempo) de una serie o de un lado, con la serie anterior como guía. */
 function CampoCantidad({
-  medida, valor, onCambio, guia, repsMin, etiqueta,
+  medida, valor, onCambio, guia, repsMin, etiqueta, meta = null,
 }: {
   medida: Medida
   valor: string
@@ -57,9 +86,19 @@ function CampoCantidad({
   guia: number | null
   repsMin: number
   etiqueta?: string
+  /** RN-65: meta de hoy; reemplaza a la guía como placeholder y punto de partida de −/+. */
+  meta?: number | null
 }) {
   if (medida === 'TIEMPO') {
-    return <CampoTiempo valor={valor} onCambio={onCambio} guia={guia} porDefecto={repsMin} etiqueta={etiqueta ?? 'Tiempo'} />
+    return <CampoTiempo valor={valor} onCambio={onCambio} guia={guia} porDefecto={repsMin} etiqueta={etiqueta ?? 'Tiempo'} meta={meta} />
+  }
+  if (meta !== null) {
+    return (
+      <Stepper etiqueta={etiqueta ?? 'Reps'} valor={valor} onCambio={onCambio} paso={1} min={1} max={REPS_MAX}
+        placeholder={String(meta)}
+        // RN-65: con el campo vacío, + pone la meta y − una menos
+        alVacio={(d) => (d > 0 ? meta : Math.max(1, meta - 1))} />
+    )
   }
   return (
     <Stepper
@@ -76,25 +115,6 @@ function CampoCantidad({
   )
 }
 
-/** Mantiene la pantalla encendida durante el ejercicio (si el navegador lo permite). */
-function useMantenerPantalla() {
-  useEffect(() => {
-    let candado: { release: () => Promise<void> } | null = null
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
-    const pedir = () => {
-      if (document.visibilityState === 'visible' && nav.wakeLock) {
-        nav.wakeLock.request('screen').then((c) => (candado = c)).catch(() => undefined)
-      }
-    }
-    pedir()
-    document.addEventListener('visibilitychange', pedir)
-    return () => {
-      document.removeEventListener('visibilitychange', pedir)
-      void candado?.release().catch(() => undefined)
-    }
-  }, [])
-}
-
 function useTic(activo: boolean) {
   const [, set] = useState(0)
   useEffect(() => {
@@ -109,7 +129,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
   const vista = useVista()
   const [editando, setEditando] = useState<SerieDto | null>(null)
   const [confirmarFin, setConfirmarFin] = useState(false)
-  useMantenerPantalla()
+  const [cambiando, setCambiando] = useState(false)
   // RN-64: en la previa también corre el descanso entre ejercicios
   useTic(sesion?.actual?.fase === 'descanso' || (sesion?.actual?.fase === 'previa' && !!sesion?.transicion))
 
@@ -127,6 +147,9 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
   const total = planeadas(p)
   const n = hoy.length + 1
   const fase = actual.fase
+  // RN-65 y RN-66: lo que toca hoy (con descarga si se eligió)
+  const descarga = (sesion.descargas ?? []).includes(p.ejercicioId)
+  const sug = sugerencia(p, descarga)
 
   function volver() {
     volverALista()
@@ -171,9 +194,11 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
       {fase === 'previa' && sesion.transicion && sesion.transicion.tras !== p.ejercicioId && (
         <TransicionCompacta seg={segundosTransicion(sesion) ?? 0} vezPasada={transicionDe(p.anterior?.series ?? [])} />
       )}
-      {fase === 'previa' && <Previa p={p} hoy={hoy} n={n} vista={vista} />}
-      {fase === 'serie' && <FormSerie key={n} p={p} hoy={hoy} n={n} vista={vista} />}
-      {fase === 'descanso' && <Descanso sesion={sesion} p={p} n={n} vista={vista} />}
+      {fase === 'previa' && (
+        <Previa p={p} hoy={hoy} n={n} vista={vista} sug={sug} descarga={descarga} onCambiar={() => setCambiando(true)} />
+      )}
+      {fase === 'serie' && <FormSerie key={`${n}-${descarga}`} p={p} hoy={hoy} n={n} vista={vista} sug={sug} />}
+      {fase === 'descanso' && <Descanso sesion={sesion} p={p} n={n} vista={vista} sug={sug} />}
 
       {hoy.length > 0 && (
         <section className="tarjeta">
@@ -223,6 +248,8 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
         onVolver()
       }} />
 
+      <CambiarEjercicio abierta={cambiando} p={p} sesion={sesion} onCerrar={() => setCambiando(false)} />
+
       <EditarSerie serie={editando} medida={medidaDe(p)} unilateral={!!p.unilateral} onCerrar={() => setEditando(null)} />
 
       <Hoja abierta={confirmarFin} onCerrar={() => setConfirmarFin(false)} centrada titulo="¿Terminar el ejercicio?">
@@ -248,15 +275,44 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
 }
 
 /** Antes de empezar: lo que hiciste la sesión anterior (paso d del flujo). */
-function Previa({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: number; vista: Vista }) {
+function Previa({
+  p, hoy, n, vista, sug, descarga, onCambiar,
+}: {
+  p: PlanEjercicio
+  hoy: SerieDto[]
+  n: number
+  vista: Vista
+  sug: Sugerencia | null
+  descarga: boolean
+  onCambiar: () => void
+}) {
   const anterior = p.anterior
   const unidadBase = p.unidad ?? 'KG'
+  const sinEmpezar = hoy.length === 0
   return (
+    <>
+    {p.original && (
+      <section className="tarjeta en-lugar-de">
+        <p>
+          <Icono nombre="cambiar" tam={14} /> Hoy en lugar de <b>{p.original.nombre}</b>
+        </p>
+        {sinEmpezar && (
+          <button type="button" className="enlace pequeno" onClick={onCambiar}>Cambiar</button>
+        )}
+      </section>
+    )}
+    {sinEmpezar && estancado(p) && (
+      <TarjetaEstancamiento sesiones={p.sesionesSinSobrecarga ?? 0} descarga={descarga} puedeCambiar
+        onDescarga={() => alternarDescarga(p.ejercicioId)} onCambiar={onCambiar} />
+    )}
+    {sug && <TarjetaSugerencia p={p} s={sug} vista={vista} />}
     <section className="tarjeta">
       {anterior ? (
         <>
           <div className="fila-entre">
-            <h2 className="titulo-seccion">Sesión anterior · {fechaCorta(anterior.fecha)}</h2>
+            <h2 className="titulo-seccion">
+              Sesión anterior · {fechaCorta(anterior.fecha)}{p.anteriorDia ? ` · en ${p.anteriorDia}` : ''}
+            </h2>
             <SelectorVista />
           </div>
           <ul className="lista-series">
@@ -288,17 +344,31 @@ function Previa({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: nu
         </>
       )}
     </section>
+    {sinEmpezar && !p.original && (
+      <button type="button" className="enlace cambiar-enlace" onClick={onCambiar}>
+        <Icono nombre="cambiar" tam={16} /> ¿Máquina ocupada? Cambiar por otro ejercicio hoy
+      </button>
+    )}
+    </>
   )
 }
 
 /** Referencia de la serie n de la sesión anterior (RN-15), en la unidad de la vista (RN-41). */
-function Referencia({ p, n, titulo, vista }: { p: PlanEjercicio; n: number; titulo: string; vista: Vista }) {
+function Referencia({
+  p, n, titulo, vista, sug,
+}: { p: PlanEjercicio; n: number; titulo: string; vista: Vista; sug: Sugerencia | null }) {
   const anterior = p.anterior?.series ?? []
   const ref = anterior[n - 1]
   const ultima = anterior[anterior.length - 1]
+  const meta = sug?.metas[n - 1]
   return (
     <section className="tarjeta referencia entra">
       <p className="referencia-titulo">{titulo}</p>
+      {sug && meta !== undefined && (
+        <p className="meta-serie">
+          Meta: <b>{textoMetaSerie(p, sug, n, vista)}</b>
+        </p>
+      )}
       {ref ? (
         <>
           <p className="referencia-valor">{textoSerie(ref, vista, medidaDe(p))}</p>
@@ -322,16 +392,31 @@ function Referencia({ p, n, titulo, vista }: { p: PlanEjercicio; n: number; titu
   )
 }
 
-function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n: number; vista: Vista }) {
+/** RN-65: meta de la serie n: "45 lb × 8", "40 lb × 11", "0:45". */
+function textoMetaSerie(p: PlanEjercicio, s: Sugerencia, n: number, vista: Vista): string {
+  const medida = medidaDe(p)
+  const sola = { ...s, metas: [s.metas[n - 1]], deTrabajo: [s.deTrabajo[n - 1] ?? false] }
+  if (!s.deTrabajo[n - 1]) {
+    // una serie que no fue con el peso de trabajo conserva su peso; solo se muestra la meta de reps
+    return medida === 'TIEMPO' ? duracion(s.metas[n - 1]) : `${s.metas[n - 1]} reps`
+  }
+  return textoMeta(p, { ...sola, tipo: sola.tipo === 'subir' ? 'mantener' : sola.tipo }, vista)
+}
+
+function FormSerie({
+  p, hoy, n, vista, sug,
+}: { p: PlanEjercicio; hoy: SerieDto[]; n: number; vista: Vista; sug: Sugerencia | null }) {
   const unilateral = !!p.unilateral
-  // RN-50: en un ejercicio unilateral, peso/reps son del lado derecho
-  const [peso, setPeso] = useState<ValorPeso>(() => {
-    const s = pesoSugerido(p, hoy, n, 'der')
-    return valorInicial(s.pesoKg, s.unidad)
+  // RN-50: en un ejercicio unilateral, peso/reps son del lado derecho. RN-68: sin lados, el peso va por partes.
+  const [partes, setPartes] = useState<ValorPeso[]>(() => {
+    const s = pesoSugerido(p, hoy, n, 'der', sug)
+    return partesIniciales(s.pesoKg, s.unidad, unilateral ? null : s.desglose)
   })
+  const peso = partes[0]
+  const setPeso = (v: ValorPeso) => setPartes([v])
   const [reps, setReps] = useState('')
   const [pesoIzq, setPesoIzq] = useState<ValorPeso>(() => {
-    const s = pesoSugerido(p, hoy, n, 'izq')
+    const s = pesoSugerido(p, hoy, n, 'izq', sug)
     return valorInicial(s.pesoKg, s.unidad)
   })
   const [repsIzq, setRepsIzq] = useState('')
@@ -341,9 +426,13 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
   const ref = p.anterior?.series[n - 1]
   const repsGuia = ref?.reps ?? null
   const repsGuiaIzq = ref ? (ref.izquierda?.reps ?? ref.reps) : null
-  const valido = validar(peso, reps, medida)
+  const meta = sug?.metas[n - 1] ?? null
+  const metaIzq = sug?.metasIzq?.[n - 1] ?? meta
+  const valido = unilateral ? validar(peso, reps, medida) : validarMixto(partes, reps, medida)
   const izq = unilateral ? validar(pesoIzq, repsIzq, medida) : null
-  const { listos } = validarDrops(unilateral ? [] : drops, peso)
+  // RN-47: las bajadas se comparan con el total de la serie
+  const pesoTotal = valido ? valorInicial(valido.pesoKg, peso.unidad) : peso
+  const { listos } = validarDrops(unilateral ? [] : drops, pesoTotal)
   const listo = !!valido && !!listos && (!unilateral || !!izq)
 
   function guardar() {
@@ -351,13 +440,14 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
     if (unilateral) {
       if (izq) registrarSerie(valido.pesoKg, valido.reps, peso.unidad, [], { peso: izq.pesoKg, reps: izq.reps, unidad: pesoIzq.unidad })
     } else {
-      registrarSerie(valido.pesoKg, valido.reps, peso.unidad, listos)
+      const mixto = leerPesoMixto(partes)
+      registrarSerie(valido.pesoKg, valido.reps, peso.unidad, listos, null, mixto?.desglose ?? null)
     }
   }
 
   return (
     <>
-      <Referencia p={p} n={n} vista={vista} titulo={`Serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
+      <Referencia p={p} n={n} vista={vista} sug={sug} titulo={`Serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
       <section className="tarjeta formulario-serie">
         {unilateral ? (
           <>
@@ -368,7 +458,7 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
                 setPesoIzq(v)
                 if (!derechaTocada) setPeso(v)
               }} />
-              <CampoCantidad medida={medida} valor={repsIzq} onCambio={setRepsIzq} guia={repsGuiaIzq} repsMin={p.repsMin} />
+              <CampoCantidad medida={medida} valor={repsIzq} onCambio={setRepsIzq} guia={repsGuiaIzq} repsMin={p.repsMin} meta={metaIzq} />
             </div>
             <div className="lado">
               <p className="lado-titulo">Derecha</p>
@@ -376,15 +466,15 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
                 setPeso(v)
                 setDerechaTocada(true)
               }} />
-              <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} />
+              <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} meta={meta} />
             </div>
           </>
         ) : (
           <>
-            <CampoPeso valor={peso} onCambio={setPeso} />
-            <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} />
+            <CampoPesoMixto partes={partes} onCambio={setPartes} />
+            <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={repsGuia} repsMin={p.repsMin} meta={meta} />
             {medida === 'REPS' && (
-              <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} guias={ref?.drops ?? []} />
+              <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={pesoTotal} guias={ref?.drops ?? []} />
             )}
           </>
         )}
@@ -396,7 +486,9 @@ function FormSerie({ p, hoy, n, vista }: { p: PlanEjercicio; hoy: SerieDto[]; n:
   )
 }
 
-function Descanso({ sesion, p, n, vista }: { sesion: SesionLocal; p: PlanEjercicio; n: number; vista: Vista }) {
+function Descanso({
+  sesion, p, n, vista, sug,
+}: { sesion: SesionLocal; p: PlanEjercicio; n: number; vista: Vista; sug: Sugerencia | null }) {
   const inicio = sesion.actual?.descansoInicio ?? Date.now()
   const seg = (Date.now() - inicio) / 1000
   const anteriorDescanso = p.anterior?.series[n - 2]?.descansoSeg ?? null
@@ -415,7 +507,7 @@ function Descanso({ sesion, p, n, vista }: { sesion: SesionLocal; p: PlanEjercic
         )}
         {seg > 1800 && <p className="tenue pequeno">Más de 30 min: este descanso no se registrará.</p>}
       </section>
-      <Referencia p={p} n={n} vista={vista} titulo={`Siguiente: serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
+      <Referencia p={p} n={n} vista={vista} sug={sug} titulo={`Siguiente: serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
     </>
   )
 }
@@ -544,15 +636,19 @@ function EditarSerieForm({
   // RN-50: una serie guardada con dos lados se corrige con dos lados, aunque el ejercicio ya no sea unilateral
   const unilateral = ejercicioUnilateral || !!serie.izquierda
   const texto = (n: number) => (medida === 'TIEMPO' ? duracionEditable(n) : String(n))
-  const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(serie.peso, unidadDe(serie)))
+  const [partes, setPartes] = useState<ValorPeso[]>(() =>
+    partesIniciales(serie.peso, unidadDe(serie), serie.izquierda ? null : serie.desglose))
+  const peso = partes[0]
+  const setPeso = (v: ValorPeso) => setPartes([v])
   const [reps, setReps] = useState(texto(serie.reps))
   const ladoIzq: LadoDto = serie.izquierda ?? serie
   const [pesoIzq, setPesoIzq] = useState<ValorPeso>(() => valorInicial(ladoIzq.peso, unidadDe(ladoIzq)))
   const [repsIzq, setRepsIzq] = useState(texto(ladoIzq.reps))
   const [drops, setDrops] = useState<DropForm[]>(() => (serie.drops ?? []).map(dropDesde))
-  const valido = validar(peso, reps, medida)
+  const valido = unilateral ? validar(peso, reps, medida) : validarMixto(partes, reps, medida)
   const izq = unilateral ? validar(pesoIzq, repsIzq, medida) : null
-  const { listos } = validarDrops(unilateral ? [] : drops, peso)
+  const pesoTotal = valido ? valorInicial(valido.pesoKg, peso.unidad) : peso
+  const { listos } = validarDrops(unilateral ? [] : drops, pesoTotal)
   const listo = !!valido && !!listos && (!unilateral || !!izq)
   return (
     <div className="formulario-serie">
@@ -571,9 +667,9 @@ function EditarSerieForm({
         </>
       ) : (
         <>
-          <CampoPeso valor={peso} onCambio={setPeso} />
+          <CampoPesoMixto partes={partes} onCambio={setPartes} />
           <CampoCantidad medida={medida} valor={reps} onCambio={setReps} guia={serie.reps} repsMin={1} />
-          {medida === 'REPS' && <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={peso} />}
+          {medida === 'REPS' && <EditorDrops drops={drops} onCambio={setDrops} pesoSerie={pesoTotal} />}
         </>
       )}
       <button type="button" className="boton grande" disabled={!listo} onClick={() => {
@@ -581,7 +677,7 @@ function EditarSerieForm({
           if (unilateral && izq) {
             editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, [], { peso: izq.pesoKg, reps: izq.reps, unidad: pesoIzq.unidad })
           } else if (!unilateral) {
-            editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, listos)
+            editarSerie(serie.id, valido.pesoKg, valido.reps, peso.unidad, listos, null, leerPesoMixto(partes)?.desglose ?? null)
           }
         }
         onCerrar()

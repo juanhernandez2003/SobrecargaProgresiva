@@ -9,6 +9,7 @@ import com.juanhernandez.sobrecarga.api.RespaldoDto.PerfilR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.PesoCorporalR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SerieR;
 import com.juanhernandez.sobrecarga.api.RespaldoDto.SesionR;
+import com.juanhernandez.sobrecarga.api.RespaldoDto.SustitucionR;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
 import com.juanhernandez.sobrecarga.modelo.DiaRutina;
 import com.juanhernandez.sobrecarga.modelo.DropSerie;
@@ -18,6 +19,7 @@ import com.juanhernandez.sobrecarga.modelo.LadoSerie;
 import com.juanhernandez.sobrecarga.modelo.Perfil;
 import com.juanhernandez.sobrecarga.modelo.PesoCorporal;
 import com.juanhernandez.sobrecarga.modelo.Serie;
+import com.juanhernandez.sobrecarga.modelo.Sustitucion;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioDiaRepositorio;
@@ -25,6 +27,7 @@ import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.PerfilRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.PesoCorporalRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SustitucionRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
 import java.time.Instant;
 import java.util.List;
@@ -43,10 +46,13 @@ public class RespaldoServicio {
     private final SerieRepositorio series;
     private final PesoCorporalRepositorio pesos;
     private final PerfilRepositorio perfiles;
+    private final SustitucionRepositorio sustituciones;
 
     public RespaldoServicio(EjercicioRepositorio ejercicios, DiaRutinaRepositorio dias,
                             EjercicioDiaRepositorio ejerciciosDia, SesionRepositorio sesiones,
-                            SerieRepositorio series, PesoCorporalRepositorio pesos, PerfilRepositorio perfiles) {
+                            SerieRepositorio series, PesoCorporalRepositorio pesos, PerfilRepositorio perfiles,
+                            SustitucionRepositorio sustituciones) {
+        this.sustituciones = sustituciones;
         this.pesos = pesos;
         this.perfiles = perfiles;
         this.ejercicios = ejercicios;
@@ -75,11 +81,13 @@ public class RespaldoServicio {
                         s.getRegistradaEn(), s.getUnidad(), s.getDrops().stream()
                         .map(d -> new DropR(d.getPeso(), d.getReps(), d.getUnidad())).toList(),
                         s.getIzquierda() == null ? null : new DropR(s.getIzquierda().peso(), s.getIzquierda().reps(),
-                                s.getIzquierda().unidad()), s.getTransicionSeg())).toList(),
+                                s.getIzquierda().unidad()), s.getTransicionSeg(), s.getDesglose())).toList(),
                 pesos.findAll().stream().map(p -> new PesoCorporalR(p.getFecha(), p.getPeso(), p.getUnidad(),
                         p.getRegistradoEn())).toList(),
                 perfiles.findById(Perfil.ID).map(p -> new PerfilR(p.getAlturaCm(), p.getRecordatorioPeso(),
-                        p.getDiaPeso(), p.getRecordatorioFotos(), p.getDiaFotos())).orElse(null));
+                        p.getDiaPeso(), p.getRecordatorioFotos(), p.getDiaFotos())).orElse(null),
+                sustituciones.findAll().stream().map(x -> new SustitucionR(x.getSesionId(),
+                        x.getEjercicioOriginalId(), x.getEjercicioId())).toList());
     }
 
     /** Reemplaza TODO el contenido por el del respaldo. */
@@ -90,6 +98,7 @@ public class RespaldoServicio {
         // deleteAll (no en lote) para que también se borren las bajadas de los dropsets (tabla serie_drop)
         series.deleteAll();
         series.flush();
+        sustituciones.deleteAllInBatch();
         sesiones.deleteAllInBatch();
         ejerciciosDia.deleteAllInBatch();
         dias.deleteAllInBatch();
@@ -128,12 +137,16 @@ public class RespaldoServicio {
                             s.izquierda() == null ? null
                                     : new LadoSerie(s.izquierda().peso(), s.izquierda().reps(), s.izquierda().unidad()));
                     serie.cambiarTransicion(s.transicionSeg());
+                    serie.cambiarDesglose(s.desglose());
                     return serie;
                 })
                 .toList());
         pesos.saveAll(lista(respaldo.pesosCorporales()).stream()
                 .map(p -> new PesoCorporal(p.fecha(), p.peso(), p.unidad(),
                         p.registradoEn() != null ? p.registradoEn() : Instant.now()))
+                .toList());
+        sustituciones.saveAll(lista(respaldo.sustituciones()).stream()
+                .map(x -> new Sustitucion(x.sesionId(), x.ejercicioOriginalId(), x.ejercicioId()))
                 .toList());
         // RN-62: las fotos no viajan en el respaldo, así que importar no las toca. El perfil sí.
         if (respaldo.perfil() != null) {

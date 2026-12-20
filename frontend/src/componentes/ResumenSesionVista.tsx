@@ -37,6 +37,9 @@ export function ResumenSesionVista({ resumen }: { resumen: ResumenSesion }) {
             <h3>{e.nombre}</h3>
             <Insignia resultado={e.evaluacion.resultado} />
           </div>
+          {e.enLugarDe && (
+            <p className="tenue pequeno en-lugar-linea"><Icono nombre="cambiar" tam={12} /> en lugar de {e.enLugarDe}</p>
+          )}
           <p className="tenue">{resumenSeries(e.hoy, vista, e.medida ?? 'REPS')}</p>
           {transicionDe(e.hoy) !== null && (
             <p className="tenue pequeno">

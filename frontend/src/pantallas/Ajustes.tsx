@@ -1,3 +1,4 @@
+import { cambiarMantenerPantalla, useMantenerPantallaActivado, wakeLockDisponible } from '../estado/pantalla'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, guardarClave, obtenerClave } from '../api/cliente'
 import { avisar } from '../componentes/Aviso'
@@ -74,6 +75,8 @@ export function Ajustes({ onVolver }: { onVolver: () => void }) {
       </header>
 
       <Recordatorios />
+
+      <PantallaEncendida />
 
       <section className="tarjeta">
         <h2 className="titulo-seccion">Sincronización</h2>
@@ -207,6 +210,28 @@ function Recordatorios() {
       </p>
       {fila('Peso corporal', perfil.recordatorioPeso, perfil.diaPeso, (f, d) => guardarPerfil({ recordatorioPeso: f, diaPeso: d }))}
       {fila('Fotos de progreso', perfil.recordatorioFotos, perfil.diaFotos, (f, d) => guardarPerfil({ recordatorioFotos: f, diaFotos: d }))}
+    </section>
+  )
+}
+
+/** RN-69 */
+function PantallaEncendida() {
+  const activado = useMantenerPantallaActivado()
+  return (
+    <section className="tarjeta">
+      <h2 className="titulo-seccion">Pantalla</h2>
+      <label className="interruptor">
+        <span className="interruptor-texto">
+          <span>Mantener encendida durante la sesión</span>
+          <span className="tenue pequeno">
+            {wakeLockDisponible()
+              ? 'El iPhone no se bloquea entre series mientras haya una sesión en curso.'
+              : 'Este navegador no lo permite. En el iPhone necesitas iOS 18.4 o más reciente.'}
+          </span>
+        </span>
+        <input type="checkbox" role="switch" checked={activado} onChange={(e) => cambiarMantenerPantalla(e.target.checked)} />
+        <span className="interruptor-pista" aria-hidden />
+      </label>
     </section>
   )
 }

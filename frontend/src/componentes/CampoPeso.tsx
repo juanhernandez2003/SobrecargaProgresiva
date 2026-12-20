@@ -31,13 +31,15 @@ export function pesoEnKg(v: ValorPeso): number | null {
 
 /** RN-39 y RN-40: deslizador kg | lb sobre el campo, y la equivalencia en la otra unidad debajo. */
 export function CampoPeso({
-  valor, onCambio, etiqueta = 'Peso', pasos = { KG: 2.5, LB: 5 },
+  valor, onCambio, etiqueta = 'Peso', pasos = { KG: 2.5, LB: 5 }, equivalencia = true,
 }: {
   valor: ValorPeso
   onCambio: (v: ValorPeso) => void
   etiqueta?: string
   /** Cuánto mueven −/+ en cada unidad. Por defecto, discos de 2.5 kg o 5 lb. */
   pasos?: Record<Unidad, number>
+  /** Muestra debajo el peso en la otra unidad. */
+  equivalencia?: boolean
 }) {
   const pesoKg = pesoEnKg(valor)
 
@@ -82,9 +84,11 @@ export function CampoPeso({
         decimal
         sufijo={etiquetaUnidad(valor.unidad)}
       />
-      <p className="equivalencia">
-        {pesoKg !== null && pesoKg > 0 ? `≈ ${numPeso(pesoKg, otra, false)} ${etiquetaUnidad(otra)}` : ' '}
-      </p>
+      {equivalencia && (
+        <p className="equivalencia">
+          {pesoKg !== null && pesoKg > 0 ? `≈ ${numPeso(pesoKg, otra, false)} ${etiquetaUnidad(otra)}` : ' '}
+        </p>
+      )}
     </div>
   )
 }

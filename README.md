@@ -6,12 +6,12 @@ App personal para registrar pesos, repeticiones y descansos en el gym y ver, ser
 - **Backend:** Java 21 + Spring Boot 3.5 + JPA (`backend/`). H2 en archivo para local, PostgreSQL en producción.
 - **Un solo despliegue:** Spring Boot sirve la API en `/api` y el front compilado en `/` (ver `Dockerfile`).
 
-Las reglas de negocio (RN-01 a RN-64) están en `docs/reglas-de-negocio.md`. El código las cita por número.
+Las reglas de negocio (RN-01 a RN-69) están en `docs/reglas-de-negocio.md`. El código las cita por número.
 
 ```
 backend/
   dominio/       Lógica pura: regla de sobrecarga, ciclo de la rutina, normalizaciones (con tests JUnit)
-  modelo/        Entidades JPA: Ejercicio, DiaRutina, EjercicioDia, Sesion, Serie
+  modelo/        Entidades JPA: Ejercicio, DiaRutina, EjercicioDia, Sesion, Serie, Sustitucion…
   repositorio/   Spring Data
   servicio/      RutinaServicio, SesionServicio (escritura), ConsultaServicio (lectura), RespaldoServicio
   api/           DTOs (contrato JSON)
@@ -82,6 +82,17 @@ Render aloja la app (Docker) y Neon la base de datos PostgreSQL. Se usa Neon por
 
 Render duerme el servicio tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar. La app abre igual al instante con los datos guardados en el teléfono, y las series que registres mientras despierta se envían solas después.
 
+### Que no se duerma (opcional, gratis)
+
+Para no esperar ese minuto, un servicio externo puede visitar `/api/salud` cada 10 minutos. Ese endpoint no toca la base de datos, y el pool de conexiones no guarda conexiones ociosas (`application.properties`), así que Neon sigue durmiendo cuando no la usas: su plan gratis da unas 400 horas al mes y Render, 750.
+
+1. Crea una cuenta en [cron-job.org](https://cron-job.org) (gratis).
+2. **Create cronjob** → URL: `https://TU-APP.onrender.com/api/salud`.
+3. Horario: *Every 10 minutes*; en las opciones avanzadas, zona horaria *America/Bogota* y horas de 5 a 23 (de noche no hace falta).
+4. Guarda. En el historial del cronjob deberías ver respuestas `200`.
+
+No uses GitHub Actions para esto: en un repositorio privado cada ejecución cuenta al menos un minuto y cada 10 minutos se pasa de los 2,000 minutos gratis del mes.
+
 ## Instalar en el iPhone
 
 1. Abre la URL de Render en **Safari**.
@@ -91,3 +102,16 @@ Render duerme el servicio tras 15 minutos sin tráfico y tarda alrededor de un m
 ## Respaldo
 
 Ajustes → Exportar descarga un JSON con todo (en el iPhone abre la hoja de compartir para guardarlo en Archivos). Importar reemplaza todo el contenido del servidor por el del archivo.
+
+### Respaldo automático semanal
+
+`.github/workflows/respaldo.yml` descarga el respaldo cada lunes a las 4:17 a. m. (hora de Bogotá) y lo guarda como `respaldos/AAAA-MM-DD.json` en la rama `respaldos` de este repositorio. Render solo despliega `main`, así que esa rama no dispara deploys. Usa unos 4 minutos de GitHub Actions al mes. Las fotos no van en el respaldo.
+
+Para activarlo, en GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
+
+| Secreto | Valor |
+| --- | --- |
+| `APP_URL` | la URL de Render, p. ej. `https://TU-APP.onrender.com` |
+| `APP_API_KEY` | la misma `APP_API_KEY` de Render |
+
+Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → Run workflow**. Para restaurar uno: descárgalo de la rama `respaldos` y usa Ajustes → Importar.

@@ -38,6 +38,8 @@ export interface SerieDto {
   izquierda?: LadoDto | null
   /** RN-64: en la primera serie de un ejercicio, el descanso desde el ejercicio anterior (segundos). */
   transicionSeg?: number | null
+  /** RN-68: partes del peso en distintas unidades ("20:KG+25:LB"); `peso` es el total en kg. */
+  desglose?: string | null
 }
 
 export interface DiaCiclo {
@@ -52,6 +54,16 @@ export interface SesionActivaDto {
   fecha: string
   iniciadaEn: string
   series: SerieDto[]
+  sustituciones?: SustitucionDto[] | null
+}
+
+/** RN-67: en la sesión, `ejercicioOriginalId` se hizo con `ejercicioId` en su lugar. */
+export interface SustitucionDto {
+  ejercicioOriginalId: string
+  ejercicioId: string
+  nombre: string
+  medida?: Medida | null
+  unilateral?: boolean | null
 }
 
 export interface InicioDto {
@@ -86,6 +98,15 @@ export interface PlanEjercicio {
   medida?: Medida | null
   unilateral?: boolean | null
   anterior: AnteriorDto | null
+  /** RN-66: sesiones seguidas sin sobrecarga (de la más reciente hacia atrás). */
+  sesionesSinSobrecarga?: number | null
+  /** RN-67: si la sesión anterior es de otro día de rutina (sustituto sin historial en este día), su nombre. */
+  anteriorDia?: string | null
+  /** RN-67: este ejercicio se hace hoy en lugar de otro del día. */
+  enLugarDeId?: string | null
+  enLugarDeNombre?: string | null
+  /** RN-67 (solo en el teléfono): el plan del ejercicio original, para volver a él. */
+  original?: PlanEjercicio | null
 }
 
 export interface PlanDia {
@@ -121,6 +142,8 @@ export interface ResumenEjercicio {
   hoy: SerieDto[]
   anterior: AnteriorDto | null
   evaluacion: Evaluacion
+  /** RN-67: nombre del ejercicio del día que este reemplazó. */
+  enLugarDe?: string | null
 }
 
 export interface ResumenSesion {
@@ -164,6 +187,8 @@ export interface RutinaDto {
 export interface EjercicioCatalogo {
   id: string
   nombre: string
+  medida?: Medida | null
+  unilateral?: boolean | null
 }
 
 export interface EjercicioDiaRequest {

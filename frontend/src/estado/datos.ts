@@ -1,6 +1,6 @@
 // RN-37: lecturas con caché en el teléfono. Se muestra lo guardado al instante y se refresca con la red.
 import { api } from '../api/cliente'
-import type { DiaCalendario, InicioDto, PlanDia, RutinaDto } from '../api/tipos'
+import type { DiaCalendario, EjercicioCatalogo, InicioDto, PlanDia, PlanEjercicio, RutinaDto } from '../api/tipos'
 import { guardar, leer } from './almacen'
 
 export const inicioCacheado = () => leer<InicioDto | null>('cache.inicio', null)
@@ -44,4 +44,19 @@ export async function cargarCalendario(anio: number, mes: number): Promise<DiaCa
 export function guardarRutina(r: RutinaDto): RutinaDto {
   guardar('cache.rutina', r)
   return r
+}
+
+/** RN-67: catálogo de ejercicios (para elegir un sustituto). Se guarda para poder elegir sin red. */
+export const catalogoCacheado = () => leer<EjercicioCatalogo[] | null>('cache.catalogo', null)
+
+export async function cargarCatalogo(): Promise<EjercicioCatalogo[]> {
+  const datos = await api.get<EjercicioCatalogo[]>('/api/ejercicios', 8000)
+  guardar('cache.catalogo', datos)
+  return datos
+}
+
+/** RN-67: plan de un sustituto con su sesión anterior (en el día o, si nunca se hizo ahí, en otro). */
+export function cargarPlanSustituto(diaId: string, originalId: string, ejercicioId: string): Promise<PlanEjercicio> {
+  const q = new URLSearchParams({ dia: diaId, original: originalId, ejercicio: ejercicioId })
+  return api.get<PlanEjercicio>(`/api/planes/sustituto?${q}`, 8000)
 }

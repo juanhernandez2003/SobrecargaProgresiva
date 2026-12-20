@@ -8,7 +8,7 @@ export const TIEMPO_MAX_SEG = 36_000 // RN-45: 10 h
  * tiene un cronómetro opcional que llena el campo al detenerlo (útil para la plancha).
  */
 export function CampoTiempo({
-  valor, onCambio, guia, porDefecto = 30, etiqueta = 'Tiempo',
+  valor, onCambio, guia, porDefecto = 30, etiqueta = 'Tiempo', meta = null,
 }: {
   valor: string
   onCambio: (v: string) => void
@@ -17,6 +17,8 @@ export function CampoTiempo({
   /** Sin guía, −/+ parten de aquí (el mínimo del rango objetivo). */
   porDefecto?: number
   etiqueta?: string
+  /** RN-65: meta de hoy. Con el campo vacío, + la pone y − pone 5 s menos; también es el placeholder. */
+  meta?: number | null
 }) {
   const [inicio, setInicio] = useState<number | null>(null)
   const [, setTic] = useState(0)
@@ -33,7 +35,12 @@ export function CampoTiempo({
   function mover(direccion: 1 | -1) {
     const actual = leerDuracion(valor)
     // RN-17 aplicado al tiempo: con el campo vacío, + pone la guía + 5 s y − la guía − 5 s; sin guía, el mínimo objetivo
-    const deseado = actual !== null ? actual + 5 * direccion : guia !== null ? guia + 5 * direccion : porDefecto
+    const deseado =
+      actual !== null
+        ? actual + 5 * direccion
+        : meta !== null
+          ? direccion > 0 ? meta : meta - 5
+          : guia !== null ? guia + 5 * direccion : porDefecto
     const nuevo = Math.min(TIEMPO_MAX_SEG, Math.max(1, deseado))
     onCambio(duracionEditable(nuevo))
   }
@@ -65,7 +72,7 @@ export function CampoTiempo({
             onChange={(e) => onCambio(e.target.value)}
             inputMode="decimal"
             enterKeyHint="done"
-            placeholder={guia !== null ? duracionEditable(guia) : '0:30'}
+            placeholder={meta !== null ? duracionEditable(meta) : guia !== null ? duracionEditable(guia) : '0:30'}
             aria-label={etiqueta}
             readOnly={corriendo}
             onFocus={(e) => e.target.select()}

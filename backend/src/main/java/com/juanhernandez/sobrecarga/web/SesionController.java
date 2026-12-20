@@ -7,8 +7,10 @@ import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
 import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.InicioDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.PlanDiaDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.PlanEjercicioDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.ResumenSesionDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.SustituirRequest;
 import com.juanhernandez.sobrecarga.servicio.ConsultaServicio;
 import com.juanhernandez.sobrecarga.servicio.SesionServicio;
 import com.juanhernandez.sobrecarga.servicio.SolicitudInvalidaException;
@@ -64,6 +66,26 @@ public class SesionController {
     @GetMapping("/planes")
     public List<PlanDiaDto> planes() {
         return consultas.planes();
+    }
+
+    /** RN-67: plan de un ejercicio que se hará en lugar de otro del día. */
+    @GetMapping("/planes/sustituto")
+    public PlanEjercicioDto planSustituto(@RequestParam String dia, @RequestParam String original,
+                                          @RequestParam String ejercicio) {
+        return consultas.planSustituto(dia, original, ejercicio);
+    }
+
+    @PutMapping("/sesiones/{id}/sustituciones/{originalId}")
+    public ResponseEntity<Void> sustituir(@PathVariable String id, @PathVariable String originalId,
+                                          @Valid @RequestBody SustituirRequest req) {
+        sesiones.sustituir(id, originalId, req);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/sesiones/{id}/sustituciones/{originalId}")
+    public ResponseEntity<Void> quitarSustitucion(@PathVariable String id, @PathVariable String originalId) {
+        sesiones.quitarSustitucion(id, originalId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/sesiones/{id}")

@@ -6,6 +6,8 @@ import { Icono } from '../componentes/Icono'
 import { Hoja } from '../componentes/Hoja'
 import { Insignia } from '../componentes/Insignia'
 import { SelectorVista } from '../componentes/SelectorVista'
+import { textoMeta } from '../componentes/Sugerencia'
+import { estancado, sugerencia } from '../dominio/progresion'
 import { useVista } from '../estado/vista'
 import { colorDia, mmss, reloj, resumenAnterior, resumenSeries } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
@@ -124,9 +126,34 @@ export function Sesion({
                     </span>
                   )}
                 </div>
+                {p.original && (
+                  <p className="ejercicio-detalle en-lugar-linea">
+                    <Icono nombre="cambiar" tam={12} /> en lugar de {p.original.nombre}
+                  </p>
+                )}
                 <p className="ejercicio-detalle">
                   <span className="tenue">Anterior</span> {resumenAnterior(p.anterior, vista, p.medida ?? 'REPS')}
+                  {p.anteriorDia ? <span className="tenue"> · en {p.anteriorDia}</span> : null}
                 </p>
+                {estado === 'pendiente' && (() => {
+                  // RN-65: lo que toca hoy, y RN-66: aviso de estancamiento
+                  const sug = sugerencia(p, (sesion.descargas ?? []).includes(p.ejercicioId))
+                  return (
+                    <>
+                      {sug && (
+                        <p className={`ejercicio-detalle meta-linea ${sug.tipo}`}>
+                          <span className="tenue">{sug.tipo === 'subir' ? 'Sube' : sug.tipo === 'descarga' ? 'Descarga' : 'Meta'}</span>{' '}
+                          {textoMeta(p, sug, vista)}
+                        </p>
+                      )}
+                      {estancado(p) && (
+                        <p className="ejercicio-detalle estancado-linea">
+                          {p.sesionesSinSobrecarga} sesiones sin sobrecarga
+                        </p>
+                      )}
+                    </>
+                  )
+                })()}
                 {hoy.length > 0 && (
                   <p className="ejercicio-detalle">
                     <span className="tenue">Hoy</span> {resumenSeries(hoy, vista, p.medida ?? 'REPS')}

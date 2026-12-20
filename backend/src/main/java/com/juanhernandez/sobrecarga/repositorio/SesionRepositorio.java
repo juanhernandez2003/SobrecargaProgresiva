@@ -42,4 +42,16 @@ public interface SesionRepositorio extends JpaRepository<Sesion, String> {
                                         @Param("ejercicioId") String ejercicioId,
                                         @Param("antes") Instant antes,
                                         Pageable pagina);
+
+    /** RN-67: como {@link #anterioresConEjercicio}, pero en cualquier día de rutina (para un sustituto sin historial en el día). */
+    @Query("""
+            select s from Sesion s
+            where s.finalizadaEn is not null
+              and s.iniciadaEn < :antes
+              and exists (select x.id from Serie x where x.sesionId = s.id and x.ejercicioId = :ejercicioId)
+            order by s.iniciadaEn desc
+            """)
+    List<Sesion> anterioresConEjercicioEnCualquierDia(@Param("ejercicioId") String ejercicioId,
+                                                      @Param("antes") Instant antes,
+                                                      Pageable pagina);
 }

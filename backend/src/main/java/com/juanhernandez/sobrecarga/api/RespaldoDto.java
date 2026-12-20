@@ -20,7 +20,8 @@ public record RespaldoDto(
         List<SesionR> sesiones,
         List<SerieR> series,
         List<PesoCorporalR> pesosCorporales,
-        PerfilR perfil) {
+        PerfilR perfil,
+        List<SustitucionR> sustituciones) {
 
     public static final int VERSION_ACTUAL = 1;
 
@@ -42,7 +43,11 @@ public record RespaldoDto(
 
     public record SerieR(String id, String sesionId, String ejercicioId, int numero, double peso, int reps,
                          Integer descansoSeg, boolean adicional, Instant registradaEn, Unidad unidad,
-                         List<DropR> drops, DropR izquierda, Integer transicionSeg) {
+                         List<DropR> drops, DropR izquierda, Integer transicionSeg, String desglose) {
+    }
+
+    /** RN-67. Null en respaldos antiguos. */
+    public record SustitucionR(String sesionId, String ejercicioOriginalId, String ejercicioId) {
     }
 
     /** RN-54. Null en respaldos antiguos. */

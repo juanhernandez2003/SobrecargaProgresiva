@@ -1,3 +1,4 @@
+import { leerDesglose, textoDesglose } from './desglose'
 import type { AnteriorDto, DropDto, LadoDto, Medida, SerieDto, Unidad } from '../api/tipos'
 
 /** RN-12: '2026-11-27' → '27/11' */
@@ -93,14 +94,18 @@ export function cantidad(valor: number, medida: Medida): string {
 
 /** '45 lb × 10', '12 reps' a peso corporal; por tiempo: '1:30' o '10 kg × 45 s'. En la unidad de la vista. */
 export function textoSerie(
-  s: Pick<SerieDto, 'peso' | 'reps' | 'unidad' | 'drops' | 'izquierda'>, vista: Vista, medida: Medida = 'REPS',
+  s: Pick<SerieDto, 'peso' | 'reps' | 'unidad' | 'drops' | 'izquierda' | 'desglose'>, vista: Vista, medida: Medida = 'REPS',
 ): string {
   const tiempo = medida === 'TIEMPO'
   if (s.izquierda) return textoUnilateral(s.izquierda, s, vista, medida)
   if (s.peso === 0) return tiempo ? duracion(s.reps) : `${s.reps} reps`
   const original = unidadDe(s)
   const u = unidadVisible(vista, original)
-  return `${textoPeso(s.peso, u, u === original)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
+  // RN-68: como se registró, un peso sumado se muestra por partes ("20 kg + 25 lb × 10")
+  const partes = vista === 'original' ? leerDesglose(s.desglose) : null
+  if (partes) return `${textoDesglose(partes)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
+  // un total armado por partes no es un número "exacto" en ninguna unidad: va con un decimal
+  return `${textoPeso(s.peso, u, u === original && !s.desglose)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
 }
 
 /**
@@ -157,8 +162,11 @@ export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida =
   const reps = lados.map((s) => s.reps)
   const pesos = lados.map((s) => s.peso)
   const u = unidadDeGrupo(series, vista)
-  const exacto = series.every((s) => unidadDe(s) === u)
-  const pesoTxt =
+  const exacto = series.every((s) => unidadDe(s) === u && !s.desglose)
+  // RN-68: si todas las series llevan el mismo peso sumado, como se registró se muestra por partes
+  const desgloses = new Set(series.map((s) => s.desglose ?? ''))
+  const partes = vista === 'original' && desgloses.size === 1 ? leerDesglose(series[0].desglose) : null
+  const pesoTxt = partes ? textoDesglose(partes) :
     Math.max(...pesos) === 0
       ? medida === 'TIEMPO' ? 'sin peso' : 'peso corporal'
       : rango(numPeso(Math.min(...pesos), u, exacto), numPeso(Math.max(...pesos), u, exacto), etiquetaUnidad(u))

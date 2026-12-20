@@ -7,6 +7,8 @@ import com.juanhernandez.sobrecarga.api.SesionDtos.LadoDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.FinalizarSesionResponse;
 import com.juanhernandez.sobrecarga.api.SesionDtos.GuardarSerieRequest;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
+import com.juanhernandez.sobrecarga.api.SesionDtos.SustituirRequest;
+import com.juanhernandez.sobrecarga.dominio.Desglose;
 import com.juanhernandez.sobrecarga.dominio.Medida;
 import com.juanhernandez.sobrecarga.dominio.ReglasRegistro;
 import com.juanhernandez.sobrecarga.modelo.DropSerie;
@@ -14,10 +16,13 @@ import com.juanhernandez.sobrecarga.modelo.Ejercicio;
 import com.juanhernandez.sobrecarga.modelo.LadoSerie;
 import com.juanhernandez.sobrecarga.modelo.Serie;
 import com.juanhernandez.sobrecarga.modelo.Sesion;
+import com.juanhernandez.sobrecarga.modelo.Sustitucion;
 import com.juanhernandez.sobrecarga.repositorio.DiaRutinaRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.EjercicioDiaRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.EjercicioRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SerieRepositorio;
 import com.juanhernandez.sobrecarga.repositorio.SesionRepositorio;
+import com.juanhernandez.sobrecarga.repositorio.SustitucionRepositorio;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -36,9 +41,14 @@ public class SesionServicio {
     private final SerieRepositorio series;
     private final DiaRutinaRepositorio dias;
     private final EjercicioRepositorio ejercicios;
+    private final EjercicioDiaRepositorio ejerciciosDia;
+    private final SustitucionRepositorio sustituciones;
 
     public SesionServicio(SesionRepositorio sesiones, SerieRepositorio series, DiaRutinaRepositorio dias,
-                          EjercicioRepositorio ejercicios) {
+                          EjercicioRepositorio ejercicios, EjercicioDiaRepositorio ejerciciosDia,
+                          SustitucionRepositorio sustituciones) {
+        this.ejerciciosDia = ejerciciosDia;
+        this.sustituciones = sustituciones;
         this.sesiones = sesiones;
         this.series = series;
         this.dias = dias;
@@ -82,7 +92,75 @@ public class SesionServicio {
                 izquierda);
         // RN-64: como el descanso entre series, más de 30 min se toma como olvido y se guarda sin dato
         serie.cambiarTransicion(ReglasRegistro.normalizarDescanso(req.transicionSeg()));
+        serie.cambiarDesglose(validarDesglose(req));
         return SerieDto.de(series.save(serie));
+    }
+
+    /** RN-68: el peso puede sumar partes en distintas unidades; no se combina con series unilaterales. */
+    private static String validarDesglose(GuardarSerieRequest req) {
+        if (req.desglose() == null || req.desglose().isBlank()) {
+            return null;
+        }
+        if (req.izquierda() != null) {
+            throw new SolicitudInvalidaException("Los pesos sumados no se combinan con series unilaterales");
+        }
+        try {
+            return Desglose.validar(req.desglose(), req.peso());
+        } catch (IllegalArgumentException e) {
+            throw new SolicitudInvalidaException(e.getMessage());
+        }
+    }
+
+    /**
+     * RN-67: en esta sesión, {@code originalId} se hace con otro ejercicio. Idempotente: repetirla no cambia
+     * nada. Si el sustituto no existe en el catálogo, se crea con el id que generó el teléfono.
+     */
+    public void sustituir(String sesionId, String originalId, SustituirRequest req) {
+        Sesion sesion = sesiones.findById(sesionId)
+                .orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
+        if (!ejercicios.existsById(originalId)) {
+            throw new NoEncontradoException("Ejercicio no encontrado");
+        }
+        if (originalId.equals(req.ejercicioId())) {
+            throw new SolicitudInvalidaException("El sustituto debe ser otro ejercicio");
+        }
+        Ejercicio sustituto = ejercicios.findById(req.ejercicioId()).orElseGet(() -> crearSustituto(req));
+        if (ejerciciosDia.findByDiaIdAndEjercicioId(sesion.getDiaRutinaId(), sustituto.getId()).isPresent()) {
+            throw new SolicitudInvalidaException("Ese ejercicio ya está en el día; hazlo desde la lista");
+        }
+        Sustitucion actual = sustituciones.findById(Sustitucion.clave(sesionId, originalId)).orElse(null);
+        if (actual == null) {
+            sustituciones.save(new Sustitucion(sesionId, originalId, sustituto.getId()));
+        } else if (!actual.getEjercicioId().equals(sustituto.getId())) {
+            if (!series.findBySesionIdAndEjercicioIdOrderByNumeroAsc(sesionId, actual.getEjercicioId()).isEmpty()) {
+                throw new ConflictoException("El sustituto ya tiene series; bórralas antes de cambiarlo");
+            }
+            actual.cambiarEjercicio(sustituto.getId());
+        }
+    }
+
+    /** RN-67: vuelve al ejercicio original, solo si el sustituto no tiene series en la sesión. */
+    public void quitarSustitucion(String sesionId, String originalId) {
+        sustituciones.findById(Sustitucion.clave(sesionId, originalId)).ifPresent(x -> {
+            if (!series.findBySesionIdAndEjercicioIdOrderByNumeroAsc(sesionId, x.getEjercicioId()).isEmpty()) {
+                throw new ConflictoException("El sustituto ya tiene series; bórralas antes de volver al original");
+            }
+            sustituciones.delete(x);
+        });
+    }
+
+    private Ejercicio crearSustituto(SustituirRequest req) {
+        String limpio = ReglasRegistro.limpiarNombre(req.nombre());
+        if (limpio.isEmpty()) {
+            throw new NoEncontradoException("Ejercicio no encontrado");
+        }
+        String clave = ReglasRegistro.normalizarNombre(limpio);
+        if (ejercicios.findByNombreNormalizado(clave).isPresent()) {
+            throw new ConflictoException("Ya existe un ejercicio con ese nombre");
+        }
+        Ejercicio nuevo = new Ejercicio(req.ejercicioId(), limpio, clave, req.medida());
+        nuevo.cambiarUnilateral(Boolean.TRUE.equals(req.unilateral()));
+        return ejercicios.saveAndFlush(nuevo);
     }
 
     /** RN-50: el lado izquierdo de una serie unilateral, con los mismos límites que la serie; no lleva dropset. */
@@ -137,6 +215,7 @@ public class SesionServicio {
         Instant finalizadaEn = req == null ? null : req.finalizadaEn();
         Sesion sesion = sesiones.findById(id).orElseThrow(() -> new NoEncontradoException("Sesión no encontrada"));
         if (series.countBySesionId(id) == 0) {
+            sustituciones.deleteBySesionId(id);
             sesiones.delete(sesion);
             return new FinalizarSesionResponse(true);
         }
@@ -153,6 +232,7 @@ public class SesionServicio {
     public void descartar(String id) {
         sesiones.findById(id).ifPresent(sesion -> {
             series.deleteBySesionId(id);
+            sustituciones.deleteBySesionId(id);
             sesiones.delete(sesion);
         });
     }
@@ -165,6 +245,7 @@ public class SesionServicio {
         for (Sesion abierta : sesiones.findByFinalizadaEnIsNullOrderByIniciadaEnDesc()) {
             List<Serie> suyas = series.findBySesionIdOrderByNumeroAsc(abierta.getId());
             if (suyas.isEmpty()) {
+                sustituciones.deleteBySesionId(abierta.getId());
                 sesiones.delete(abierta);
             } else {
                 Instant ultima = suyas.stream().map(Serie::getRegistradaEn).max(Comparator.naturalOrder())

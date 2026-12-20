@@ -57,6 +57,13 @@ public class Serie {
     @Column(nullable = false)
     private boolean adicional;
 
+    /**
+     * RN-68: cómo se armó el peso cuando suma partes en distintas unidades ("20:KG+25:LB"). {@code peso} es el
+     * total en kg. Null en una serie normal.
+     */
+    @Column(length = 120)
+    private String desglose;
+
     /** Unidad en que se registró (RN-39). Nullable para que filas antiguas migren solas: null = kg. */
     @Enumerated(EnumType.STRING)
     @Column(length = 2)
@@ -164,6 +171,14 @@ public class Serie {
 
     public void cambiarTransicion(Integer transicionSeg) {
         this.transicionSeg = transicionSeg;
+    }
+
+    public String getDesglose() {
+        return desglose;
+    }
+
+    public void cambiarDesglose(String desglose) {
+        this.desglose = desglose;
     }
 
     public List<DropSerie> getDrops() {

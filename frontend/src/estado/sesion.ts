@@ -1,7 +1,7 @@
 // Sesión en curso. Vive en el teléfono (RN-36, RN-37): cada acción actualiza el estado local al instante,
 // lo guarda en localStorage y encola el cambio para el servidor.
 import { useSyncExternalStore } from 'react'
-import type { DiaCiclo, DropDto, LadoDto, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
+import type { DiaCiclo, DropDto, LadoDto, Medida, PlanEjercicio, SerieDto, SesionActivaDto, Unidad } from '../api/tipos'
 import { hoyIso, uuid } from '../dominio/formato'
 import { guardar, leer } from './almacen'
 import { encolar } from './cola'
@@ -38,6 +38,8 @@ export interface SesionLocal {
   transicion?: { desde: number; tras: string } | null
   /** RN-64: descanso ya medido (al tocar "Empezar"), que se guarda con la primera serie de ese ejercicio. */
   transicionPendiente?: { ejercicioId: string; desde: number; hasta: number; tras: string } | null
+  /** RN-66: ejercicios en los que hoy se eligió bajar 10 % el peso. */
+  descargas?: string[]
 }
 
 /** Lo último terminado en este teléfono, para el calendario y el día sugerido mientras se sincroniza. */
@@ -131,6 +133,7 @@ function cuerpoSerie(x: SerieDto) {
     drops: (x.drops ?? []).map((d) => ({ peso: d.peso, reps: d.reps, unidad: d.unidad ?? 'KG' })),
     izquierda: x.izquierda ? { peso: x.izquierda.peso, reps: x.izquierda.reps, unidad: x.izquierda.unidad ?? 'KG' } : null,
     transicionSeg: x.transicionSeg ?? null,
+    desglose: x.desglose ?? null,
   }
 }
 
@@ -155,7 +158,12 @@ export function iniciarSesion(dia: DiaCiclo, plan: PlanEjercicio[]): void {
 }
 
 /** Reconstruye en el teléfono una sesión que el servidor tiene en curso (p. ej. si se borró el almacenamiento). */
-export function restaurarSesion(activa: SesionActivaDto, dia: DiaCiclo, plan: PlanEjercicio[]): void {
+export function restaurarSesion(activa: SesionActivaDto, dia: DiaCiclo, planDia: PlanEjercicio[]): void {
+  // RN-67: las sustituciones de la sesión reemplazan al ejercicio original en el plan
+  const plan = planDia.map((p) => {
+    const x = (activa.sustituciones ?? []).find((y) => y.ejercicioOriginalId === p.ejercicioId)
+    return x ? planDeSustituto(p, { ejercicioId: x.ejercicioId, nombre: x.nombre, medida: x.medida ?? 'REPS', unilateral: !!x.unilateral }) : p
+  })
   cambiar({
     id: activa.id, diaRutinaId: dia.id, diaNombre: dia.nombre, diaPosicion: dia.posicion, fecha: activa.fecha,
     iniciadaEn: Date.parse(activa.iniciadaEn), plan, series: activa.series, actual: null,
@@ -195,6 +203,7 @@ export function empezarSeries(): void {
  */
 export function registrarSerie(
   pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = [], izquierda: LadoDto | null = null,
+  desglose: string | null = null,
 ): void {
   if (!estado?.actual) return
   const p = estado.plan.find((x) => x.ejercicioId === estado!.actual!.ejercicioId)
@@ -206,7 +215,7 @@ export function registrarSerie(
   const transicionSeg = pendiente ? Math.round((pendiente.hasta - pendiente.desde) / 1000) : null
   const serie: SerieDto = {
     id: uuid(), sesionId: estado.id, ejercicioId: p.ejercicioId, numero, peso: pesoKg, reps, descansoSeg: null,
-    adicional: numero > planeadas(p), unidad, drops, izquierda,
+    adicional: numero > planeadas(p), unidad, drops, izquierda, desglose,
     transicionSeg: transicionSeg !== null && transicionSeg <= DESCANSO_MAXIMO_SEG ? transicionSeg : null,
   }
   const ultimaPlaneadaOMas = numero >= planeadas(p)
@@ -284,9 +293,10 @@ export function volverALista(): void {
 /** RN-20 (y RN-47: también se corrigen, agregan o quitan bajadas del dropset). */
 export function editarSerie(
   id: string, pesoKg: number, reps: number, unidad: Unidad, drops: DropDto[] = [], izquierda: LadoDto | null = null,
+  desglose: string | null = null,
 ): void {
   if (!estado) return
-  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad, drops, izquierda } : x))
+  const series = estado.series.map((x) => (x.id === id ? { ...x, peso: pesoKg, reps, unidad, drops, izquierda, desglose } : x))
   cambiar({ ...estado, series })
   const s = series.find((x) => x.id === id)
   if (s) enviarSerie(s, `Corregir serie ${s.numero}`)
@@ -308,6 +318,93 @@ export function borrarSerie(id: string): void {
   }
   cambiar({ ...estado, series, actual })
   encolar({ metodo: 'DELETE', ruta: `/api/series/${id}`, descripcion: `Borrar serie ${borrada.numero}` })
+}
+
+/** RN-66: bajar (o volver a subir) 10 % el peso de hoy en un ejercicio estancado. */
+export function alternarDescarga(ejercicioId: string): void {
+  if (!estado) return
+  const actuales = estado.descargas ?? []
+  cambiar({
+    ...estado,
+    descargas: actuales.includes(ejercicioId) ? actuales.filter((e) => e !== ejercicioId) : [...actuales, ejercicioId],
+  })
+}
+
+export interface Sustituto {
+  ejercicioId: string
+  nombre: string
+  medida: Medida
+  unilateral: boolean
+}
+
+/**
+ * RN-67: plan local de un sustituto: la configuración del original en el día (series, rango, peso base) con el
+ * nombre y formato del sustituto. Sin sesión anterior hasta que llegue la del servidor.
+ */
+function planDeSustituto(original: PlanEjercicio, x: Sustituto): PlanEjercicio {
+  return {
+    ...original, ejercicioId: x.ejercicioId, nombre: x.nombre, medida: x.medida, unilateral: x.unilateral,
+    anterior: null, sesionesSinSobrecarga: 0, anteriorDia: null,
+    enLugarDeId: original.ejercicioId, enLugarDeNombre: original.nombre, original,
+  }
+}
+
+/** Reemplaza una entrada del plan y, si estaba abierta, el ejercicio actual. */
+function reemplazarEnPlan(s: SesionLocal, viejoId: string, nuevo: PlanEjercicio): SesionLocal {
+  return {
+    ...s,
+    plan: s.plan.map((p) => (p.ejercicioId === viejoId ? nuevo : p)),
+    actual: s.actual?.ejercicioId === viejoId ? { ...s.actual, ejercicioId: nuevo.ejercicioId } : s.actual,
+    descargas: (s.descargas ?? []).filter((e) => e !== viejoId),
+  }
+}
+
+/**
+ * RN-67: hoy se hace otro ejercicio en lugar de `ejercicioId` (solo si todavía no tiene series). Las series
+ * quedan con el sustituto y el historial del original no se toca. `nuevo` = el ejercicio no existía y el
+ * servidor lo crea con ese id.
+ */
+export function sustituirEjercicio(ejercicioId: string, x: Sustituto, nuevo: boolean): PlanEjercicio | null {
+  if (!estado) return null
+  const entrada = estado.plan.find((p) => p.ejercicioId === ejercicioId)
+  if (!entrada || seriesDe(estado, ejercicioId).length > 0) return null
+  const original = entrada.original ?? entrada
+  if (x.ejercicioId === original.ejercicioId) {
+    volverAlOriginal(ejercicioId)
+    return original
+  }
+  const plan = planDeSustituto(original, x)
+  cambiar(reemplazarEnPlan(estado, ejercicioId, plan))
+  encolar({
+    metodo: 'PUT', ruta: `/api/sesiones/${estado.id}/sustituciones/${original.ejercicioId}`,
+    cuerpo: { ejercicioId: x.ejercicioId, nombre: nuevo ? x.nombre : null, medida: x.medida, unilateral: x.unilateral },
+    descripcion: `Cambiar ${original.nombre} por ${x.nombre}`,
+  })
+  return plan
+}
+
+/** RN-67: cuando llega del servidor, el plan del sustituto trae su sesión anterior. */
+export function completarPlanSustituto(recibido: PlanEjercicio): void {
+  if (!estado) return
+  const entrada = estado.plan.find((p) => p.ejercicioId === recibido.ejercicioId && p.original)
+  if (!entrada || entrada.original?.ejercicioId !== recibido.enLugarDeId) return
+  cambiar({
+    ...estado,
+    plan: estado.plan.map((p) => (p === entrada ? { ...recibido, original: entrada.original } : p)),
+  })
+}
+
+/** RN-67: deshace la sustitución (solo si el sustituto no tiene series). */
+export function volverAlOriginal(sustitutoId: string): void {
+  if (!estado) return
+  const entrada = estado.plan.find((p) => p.ejercicioId === sustitutoId)
+  if (!entrada?.original || seriesDe(estado, sustitutoId).length > 0) return
+  const original = entrada.original
+  cambiar(reemplazarEnPlan(estado, sustitutoId, original))
+  encolar({
+    metodo: 'DELETE', ruta: `/api/sesiones/${estado.id}/sustituciones/${original.ejercicioId}`,
+    descripcion: `Volver a ${original.nombre}`,
+  })
 }
 
 /** RN-34 y RN-35: termina la sesión. Devuelve la fecha que se debe resaltar en el calendario, o null. */

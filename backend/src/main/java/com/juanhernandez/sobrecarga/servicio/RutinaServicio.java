@@ -73,7 +73,7 @@ public class RutinaServicio {
     @Transactional(readOnly = true)
     public List<EjercicioDto> catalogo() {
         return ejercicios.findAllByOrderByNombreAsc().stream()
-                .map(e -> new EjercicioDto(e.getId(), e.getNombre()))
+                .map(e -> new EjercicioDto(e.getId(), e.getNombre(), e.getMedida(), e.isUnilateral()))
                 .toList();
     }
 
