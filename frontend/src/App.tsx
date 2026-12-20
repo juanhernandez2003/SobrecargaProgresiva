@@ -24,7 +24,7 @@ export default function App() {
   const [pantalla, setPantalla] = useState<Pantalla>(pantallaInicial)
   const [resaltar, setResaltar] = useState<string | null>(null)
   const [pidiendoClave, setPidiendoClave] = useState(false)
-  // RN-69: mientras haya una sesión en curso, la pantalla no se apaga (en cualquier pantalla de la app)
+  // RN-70: mientras haya una sesión en curso, la pantalla no se apaga (en cualquier pantalla de la app)
   useMantenerPantalla(useSesion() !== null)
 
   useEffect(() => {

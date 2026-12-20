@@ -17,7 +17,7 @@ function plan(series: SerieDto[], extra: Partial<PlanEjercicio> = {}): PlanEjerc
   }
 }
 
-describe('RN-65: sugerencia antes de la serie', () => {
+describe('RN-66: sugerencia antes de la serie', () => {
   it('sin sesión anterior no sugiere nada', () => {
     expect(sugerencia(plan([]))).toBeNull()
   })
@@ -75,7 +75,7 @@ describe('RN-65: sugerencia antes de la serie', () => {
   })
 })
 
-describe('RN-66: estancamiento y descarga', () => {
+describe('RN-67: estancamiento y descarga', () => {
   it('avisa desde 3 sesiones seguidas sin sobrecarga', () => {
     expect(estancado(plan([], { sesionesSinSobrecarga: 2 }))).toBe(false)
     expect(estancado(plan([], { sesionesSinSobrecarga: 3 }))).toBe(true)
@@ -97,7 +97,7 @@ describe('RN-66: estancamiento y descarga', () => {
   })
 })
 
-describe('RN-68: pesos sumados en kg y lb', () => {
+describe('RN-69: pesos sumados en kg y lb', () => {
   it('lee, escribe y suma', () => {
     const partes = leerDesglose('20:KG+25:LB')!
     expect(partes).toEqual([{ valor: 20, unidad: 'KG' }, { valor: 25, unidad: 'LB' }])

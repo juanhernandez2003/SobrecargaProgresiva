@@ -58,7 +58,7 @@ public class Serie {
     private boolean adicional;
 
     /**
-     * RN-68: cómo se armó el peso cuando suma partes en distintas unidades ("20:KG+25:LB"). {@code peso} es el
+     * RN-69: cómo se armó el peso cuando suma partes en distintas unidades ("20:KG+25:LB"). {@code peso} es el
      * total en kg. Null en una serie normal.
      */
     @Column(length = 120)

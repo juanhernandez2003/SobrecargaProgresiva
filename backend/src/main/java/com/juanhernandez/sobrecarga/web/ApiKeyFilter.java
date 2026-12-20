@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Protección mínima sin login: toda ruta /api/** (salvo /api/salud) exige el header X-API-Key con el valor de
- * APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige nada.
+ * Protección mínima sin login: toda ruta /api/** (salvo /api/salud y el GET de /api/widget, RN-65) exige el
+ * header X-API-Key con el valor de APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige nada.
  */
 @Component
 public class ApiKeyFilter extends OncePerRequestFilter {
@@ -35,11 +35,21 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String ruta = request.getRequestURI();
+        String ruta = rutaDecodificada(request);
         return clave.length == 0
                 || !ruta.startsWith("/api/")
                 || ruta.equals("/api/salud")
+                || (ruta.equals("/api/widget") && "GET".equalsIgnoreCase(request.getMethod()))
                 || "OPTIONS".equalsIgnoreCase(request.getMethod());
+    }
+
+    /**
+     * La ruta ya decodificada y sin parámetros (;x), como la ve Spring al elegir el controlador. Con getRequestURI(),
+     * que viene tal cual la escribió el cliente, /%61pi/inicio o /api;x/inicio se saltaban la clave.
+     */
+    private static String rutaDecodificada(HttpServletRequest request) {
+        String info = request.getPathInfo();
+        return info == null ? request.getServletPath() : request.getServletPath() + info;
     }
 
     @Override

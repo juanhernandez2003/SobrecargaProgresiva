@@ -66,13 +66,13 @@ public final class SesionDtos {
                                   List<SerieDto> series, List<SustitucionDto> sustituciones) {
     }
 
-    /** RN-67: en la sesión, {@code ejercicioOriginalId} se hizo con {@code ejercicioId} en su lugar. */
+    /** RN-68: en la sesión, {@code ejercicioOriginalId} se hizo con {@code ejercicioId} en su lugar. */
     public record SustitucionDto(String ejercicioOriginalId, String ejercicioId, String nombre, Medida medida,
                                  boolean unilateral) {
     }
 
     /**
-     * RN-67: hacer otro ejercicio en lugar de uno del día. Si {@code ejercicioId} no existe en el catálogo, se
+     * RN-68: hacer otro ejercicio en lugar de uno del día. Si {@code ejercicioId} no existe en el catálogo, se
      * crea con {@code nombre}, {@code medida} y {@code unilateral} (el id lo genera el teléfono).
      */
     public record SustituirRequest(
@@ -128,7 +128,7 @@ public final class SesionDtos {
      * RN-18: peso 0–1000 kg, reps 1–200 (o segundos hasta 10 h en ejercicios por tiempo, RN-45; lo valida el
      * servicio). RN-39: `peso` en kg; `unidad` (null = kg) es la del registro. RN-47: hasta 5 bajadas de dropset.
      * RN-64: `transicionSeg` = descanso entre ejercicios, solo en la primera serie de un ejercicio.
-     * RN-68: `desglose` = partes del peso en distintas unidades ("20:KG+25:LB"); `peso` es su total en kg.
+     * RN-69: `desglose` = partes del peso en distintas unidades ("20:KG+25:LB"); `peso` es su total en kg.
      */
     public record GuardarSerieRequest(
             @NotBlank @Size(max = 36) String sesionId,

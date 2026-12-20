@@ -17,7 +17,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** RN-66 (estancamiento), RN-67 (cambiar un ejercicio en la sesión) y RN-68 (pesos sumados en kg y lb). */
+/** RN-67 (estancamiento), RN-68 (cambiar un ejercicio en la sesión) y RN-69 (pesos sumados en kg y lb). */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:sustitucion;DB_CLOSE_DELAY=-1",
         "app.api-key="
@@ -62,7 +62,7 @@ class SustitucionYEstancamientoApiTest {
         String bancaNombre = JsonPath.read(r, "$.dias[0].ejercicios[0].nombre");
         String inclinado = JsonPath.read(r, "$.dias[0].ejercicios[1].ejercicioId");
 
-        // RN-66: 3×10, 3×10, 3×10, 3×9 → tres sesiones seguidas sin sobrecarga (la primera no se evalúa)
+        // RN-67: 3×10, 3×10, 3×10, 3×9 → tres sesiones seguidas sin sobrecarga (la primera no se evalúa)
         sesionCon("e1", push, "2026-12-01", banca, 10);
         mvc.perform(get("/api/planes")).andExpect(jsonPath("$[0].ejercicios[0].sesionesSinSobrecarga").value(0));
         sesionCon("e2", push, "2026-12-03", banca, 10);
@@ -72,7 +72,7 @@ class SustitucionYEstancamientoApiTest {
                 .andExpect(jsonPath("$[0].ejercicios[0].sesionesSinSobrecarga").value(3))
                 .andExpect(jsonPath("$[0].ejercicios[0].anterior.sesionId").value("e4"));
 
-        // RN-67: hoy la banca está ocupada → se hace un ejercicio nuevo en su lugar
+        // RN-68: hoy la banca está ocupada → se hace un ejercicio nuevo en su lugar
         mvc.perform(json(put("/api/sesiones/s5")).content(
                         "{\"diaRutinaId\":\"" + push + "\",\"fecha\":\"2026-12-09\",\"iniciadaEn\":\"2026-12-09T22:00:00Z\"}"))
                 .andExpect(status().isNoContent());
@@ -96,7 +96,7 @@ class SustitucionYEstancamientoApiTest {
                 .andExpect(jsonPath("$.sesionActiva.sustituciones[0].ejercicioOriginalId").value(banca))
                 .andExpect(jsonPath("$.sesionActiva.sustituciones[0].nombre").value("Press en máquina"));
 
-        // RN-68: barra de 20 kg + discos de 25 lb
+        // RN-69: barra de 20 kg + discos de 25 lb
         mvc.perform(json(put("/api/series/s5-1")).content(serie("s5", "maquina-1", 1, MIXTO_KG, 10, "20:KG+25:LB")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.desglose").value("20:KG+25:LB"));

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
-/** RN-68: pesos sumados en distintas unidades. */
+/** RN-69: pesos sumados en distintas unidades. */
 class DesgloseTest {
 
     @Test

@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-69 reglas en 24 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+70 reglas en 25 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -24,12 +24,12 @@
 - **RN-12** La sesión anterior de un ejercicio es la última sesión terminada **del mismo día de rutina** en la que se hizo ese ejercicio. Si se saltó la última vez, se busca más atrás. Las fechas se muestran como día/mes (3/10).
 - **RN-13** En el listado, cada ejercicio muestra su sesión anterior así: "26/11 · 3 series · 12–15 reps · 40 kg". Las reps van como rango mínimo–máximo; si el peso varió entre series, también va como rango. Sin historial se muestra "–".
 - **RN-14** Las series planeadas de hoy son las de la sesión anterior, incluidas sus adicionales. Sin sesión anterior, son las series objetivo del día.
-- **RN-15** En la serie n se muestra la serie n de la sesión anterior: peso, reps y descanso, y encima la meta de hoy para esa serie (RN-65). Si no existe (serie de más), se muestra "Sin datos para esta serie" y, en pequeño, la última serie de la sesión anterior.
+- **RN-15** En la serie n se muestra la serie n de la sesión anterior: peso, reps y descanso, y encima la meta de hoy para esa serie (RN-66). Si no existe (serie de más), se muestra "Sin datos para esta serie" y, en pequeño, la última serie de la sesión anterior.
 
 ## D. Registro de series
 
-- **RN-16** El peso viene precargado, en la unidad en que se registró, con el de la serie n anterior (con un disco más si toca subir, RN-65, o 10 % menos en descarga, RN-66); si no existe, con el de la última serie de hoy en ese ejercicio; si no, con la última serie de la sesión anterior; y si no, con el peso base en la unidad del ejercicio. Los botones lo mueven de a 2.5 kg o de a 5 lb, y también se puede escribir.
-- **RN-17** Las reps empiezan vacías y muestran como guía la meta de hoy para esa serie (RN-65). Con el campo vacío, "+" pone la meta y "−" la meta − 1. Sin sesión anterior, parten del mínimo del rango objetivo.
+- **RN-16** El peso viene precargado, en la unidad en que se registró, con el de la serie n anterior (con un disco más si toca subir, RN-66, o 10 % menos en descarga, RN-67); si no existe, con el de la última serie de hoy en ese ejercicio; si no, con la última serie de la sesión anterior; y si no, con el peso base en la unidad del ejercicio. Los botones lo mueven de a 2.5 kg o de a 5 lb, y también se puede escribir.
+- **RN-17** Las reps empiezan vacías y muestran como guía la meta de hoy para esa serie (RN-66). Con el campo vacío, "+" pone la meta y "−" la meta − 1. Sin sesión anterior, parten del mínimo del rango objetivo.
 - **RN-18** Validación: peso entre 0 y 1000 kg (2204 lb); reps enteras entre 1 y 200.
 - **RN-19** "Terminar serie" guarda la serie y arranca el descanso en un solo toque. En la última serie planeada, en vez de descanso abre la evaluación de sobrecarga (RN-28).
 - **RN-20** Cualquier serie de hoy se puede corregir o borrar tocándola en la lista del ejercicio. Al borrar, las siguientes se renumeran.
@@ -126,19 +126,23 @@
 
 - **RN-64** El descanso entre ejercicios se mide desde la última serie de un ejercicio hasta que tocas "Empezar" en otro, y se guarda con la primera serie que registres después (columna `serie.transicion_seg`). Más de 30 minutos cuenta como olvido y se guarda sin dato (como RN-24). Si vuelves a abrir el mismo ejercicio, ese descanso se descarta; si terminas un ejercicio sin registrar series, el reloj sigue corriendo. Se ve en cuatro sitios: en la lista de la sesión, una tarjeta con un anillo que se llena hasta lo que descansaste la vez pasada (3:00 si no hay dato) y se pone ámbar al pasarte, con el botón "Siguiente: X"; en la previa del siguiente ejercicio, una tarjeta compacta que avisa que se detiene al tocar "Empezar"; en cada ejercicio, "m:ss de descanso antes de empezarlo"; y en el resumen, el total y el promedio, comparados con la vez pasada.
 
-## U. Progresión
+## U. Widget del iPhone
 
-- **RN-65** Antes de empezar un ejercicio, la app dice qué toca hoy usando doble progresión con la sesión anterior y el rango objetivo. El peso de trabajo es el mayor de la sesión anterior, y solo cuentan las series que fueron con él. Si en todas esas series llegaste al tope del rango (los dos lados, si es unilateral), toca subir un disco (2.5 kg o 5 lb, en la unidad en que se registró) y la meta vuelve al mínimo del rango: "105 lb × 8–12". Si no, mismo peso y una rep más por serie (5 s más por tiempo) sin pasar del tope: "40 lb × 11 · 11 · 10". A peso corporal (o sin peso) en el tope ya no se progresa con reps y la app sugiere agregar peso o subir el rango. Se ve en la pantalla previa (con el porqué), en la lista de la sesión ("Sube" o "Meta") y en cada serie ("Meta: 105 lb × 8"); el peso viene precargado con lo sugerido (RN-16) y la meta es la guía de reps (RN-17). Sin sesión anterior no hay sugerencia (RN-27).
-- **RN-66** Si un ejercicio lleva 3 o más sesiones seguidas sin sobrecarga (contando hacia atrás desde la más reciente, hasta la primera que sí la tuvo o la primera vez), la lista lo marca en ámbar y la previa muestra un aviso con tres salidas: "Bajar 10 % hoy" (descarga: 10 % menos redondeado hacia abajo al paso, siempre al menos un paso menos, y la meta es el tope del rango; se puede quitar), "Cambiar ejercicio" (RN-67) o cambiar el rango de reps en Rutina.
+- **RN-65** El widget de la pantalla de inicio muestra qué día de rutina toca (RN-07) y qué días de la semana entrenaste. Lee `GET /api/widget`, que es público porque un widget no puede guardar la API key de forma segura: cualquiera con el enlace puede verlo. Por eso solo devuelve los nombres de los días del ciclo, la posición del sugerido y, de las últimas 5 semanas, la fecha, el nombre y la posición de cada sesión terminada. Nunca pesos, reps, ejercicios, fotos, peso corporal ni identificadores. Todo lo demás de la API sigue pidiendo la clave.
 
-## V. Cambiar un ejercicio en la sesión
+## V. Progresión
 
-- **RN-67** Antes de registrar series, un ejercicio de la sesión se puede hacer con otro solo por hoy (p. ej. si la máquina está ocupada): se elige del catálogo (menos los que ya están en la sesión) o se crea uno nuevo con su formato y si es unilateral. El sustituto usa las series objetivo, el rango y el peso base del original, y su sesión anterior es la del mismo día de rutina o, si nunca se hizo ahí, la más reciente en cualquier día (la previa dice en cuál). Las series quedan con el sustituto; la rutina no cambia y el historial del original sigue intacto (su próxima sesión anterior es la de antes). En la lista y en el resumen el sustituto va en el lugar del original con "en lugar de X". Mientras no tenga series se puede volver al original. Va en el respaldo.
+- **RN-66** Antes de empezar un ejercicio, la app dice qué toca hoy usando doble progresión con la sesión anterior y el rango objetivo. El peso de trabajo es el mayor de la sesión anterior, y solo cuentan las series que fueron con él. Si en todas esas series llegaste al tope del rango (los dos lados, si es unilateral), toca subir un disco (2.5 kg o 5 lb, en la unidad en que se registró) y la meta vuelve al mínimo del rango: "105 lb × 8–12". Si no, mismo peso y una rep más por serie (5 s más por tiempo) sin pasar del tope: "40 lb × 11 · 11 · 10". A peso corporal (o sin peso) en el tope ya no se progresa con reps y la app sugiere agregar peso o subir el rango. Se ve en la pantalla previa (con el porqué), en la lista de la sesión ("Sube" o "Meta") y en cada serie ("Meta: 105 lb × 8"); el peso viene precargado con lo sugerido (RN-16) y la meta es la guía de reps (RN-17). Sin sesión anterior no hay sugerencia (RN-27).
+- **RN-67** Si un ejercicio lleva 3 o más sesiones seguidas sin sobrecarga (contando hacia atrás desde la más reciente, hasta la primera que sí la tuvo o la primera vez), la lista lo marca en ámbar y la previa muestra un aviso con tres salidas: "Bajar 10 % hoy" (descarga: 10 % menos redondeado hacia abajo al paso, siempre al menos un paso menos, y la meta es el tope del rango; se puede quitar), "Cambiar ejercicio" (RN-68) o cambiar el rango de reps en Rutina.
 
-## W. Pesos sumados en kg y lb
+## W. Cambiar un ejercicio en la sesión
 
-- **RN-68** Al registrar una serie (no unilateral), "+ Sumar otro peso" agrega otra parte al peso, cada una con su deslizador kg | lb (hasta 6 partes; p. ej. barra de 20 kg + discos de 25 lb). Debajo se ve el total en kg y en lb. La serie guarda el total en kg (para la regla de sobrecarga, RN-42) y el desglose tal como se escribió; "Como se registró" la muestra por partes ("20 kg + 25 lb × 10") y en kg o lb, el total. La serie siguiente y la próxima sesión vienen precargadas con las mismas partes; al subir (RN-65) el disco de más va en la última parte. Las bajadas del dropset se comparan con el total.
+- **RN-68** Antes de registrar series, un ejercicio de la sesión se puede hacer con otro solo por hoy (p. ej. si la máquina está ocupada): se elige del catálogo (menos los que ya están en la sesión) o se crea uno nuevo con su formato y si es unilateral. El sustituto usa las series objetivo, el rango y el peso base del original, y su sesión anterior es la del mismo día de rutina o, si nunca se hizo ahí, la más reciente en cualquier día (la previa dice en cuál). Las series quedan con el sustituto; la rutina no cambia y el historial del original sigue intacto (su próxima sesión anterior es la de antes). En la lista y en el resumen el sustituto va en el lugar del original con "en lugar de X". Mientras no tenga series se puede volver al original. Va en el respaldo.
 
-## X. Pantalla
+## X. Pesos sumados en kg y lb
 
-- **RN-69** Mientras haya una sesión en curso, la pantalla del teléfono no se apaga (Screen Wake Lock), en cualquier pantalla de la app. Se puede desactivar en Ajustes. En el iPhone necesita iOS 18.4 o más reciente para la app instalada en la pantalla de inicio; si iOS suelta el bloqueo al salir de la app, se vuelve a pedir al regresar o con el siguiente toque.
+- **RN-69** Al registrar una serie (no unilateral), "+ Sumar otro peso" agrega otra parte al peso, cada una con su deslizador kg | lb (hasta 6 partes; p. ej. barra de 20 kg + discos de 25 lb). Debajo se ve el total en kg y en lb. La serie guarda el total en kg (para la regla de sobrecarga, RN-42) y el desglose tal como se escribió; "Como se registró" la muestra por partes ("20 kg + 25 lb × 10") y en kg o lb, el total. La serie siguiente y la próxima sesión vienen precargadas con las mismas partes; al subir (RN-66) el disco de más va en la última parte. Las bajadas del dropset se comparan con el total.
+
+## Y. Pantalla
+
+- **RN-70** Mientras haya una sesión en curso, la pantalla del teléfono no se apaga (Screen Wake Lock), en cualquier pantalla de la app. Se puede desactivar en Ajustes. En el iPhone necesita iOS 18.4 o más reciente para la app instalada en la pantalla de inicio; si iOS suelta el bloqueo al salir de la app, se vuelve a pedir al regresar o con el siguiente toque.

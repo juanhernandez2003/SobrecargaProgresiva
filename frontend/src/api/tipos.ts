@@ -38,7 +38,7 @@ export interface SerieDto {
   izquierda?: LadoDto | null
   /** RN-64: en la primera serie de un ejercicio, el descanso desde el ejercicio anterior (segundos). */
   transicionSeg?: number | null
-  /** RN-68: partes del peso en distintas unidades ("20:KG+25:LB"); `peso` es el total en kg. */
+  /** RN-69: partes del peso en distintas unidades ("20:KG+25:LB"); `peso` es el total en kg. */
   desglose?: string | null
 }
 
@@ -57,7 +57,7 @@ export interface SesionActivaDto {
   sustituciones?: SustitucionDto[] | null
 }
 
-/** RN-67: en la sesión, `ejercicioOriginalId` se hizo con `ejercicioId` en su lugar. */
+/** RN-68: en la sesión, `ejercicioOriginalId` se hizo con `ejercicioId` en su lugar. */
 export interface SustitucionDto {
   ejercicioOriginalId: string
   ejercicioId: string
@@ -98,14 +98,14 @@ export interface PlanEjercicio {
   medida?: Medida | null
   unilateral?: boolean | null
   anterior: AnteriorDto | null
-  /** RN-66: sesiones seguidas sin sobrecarga (de la más reciente hacia atrás). */
+  /** RN-67: sesiones seguidas sin sobrecarga (de la más reciente hacia atrás). */
   sesionesSinSobrecarga?: number | null
-  /** RN-67: si la sesión anterior es de otro día de rutina (sustituto sin historial en este día), su nombre. */
+  /** RN-68: si la sesión anterior es de otro día de rutina (sustituto sin historial en este día), su nombre. */
   anteriorDia?: string | null
-  /** RN-67: este ejercicio se hace hoy en lugar de otro del día. */
+  /** RN-68: este ejercicio se hace hoy en lugar de otro del día. */
   enLugarDeId?: string | null
   enLugarDeNombre?: string | null
-  /** RN-67 (solo en el teléfono): el plan del ejercicio original, para volver a él. */
+  /** RN-68 (solo en el teléfono): el plan del ejercicio original, para volver a él. */
   original?: PlanEjercicio | null
 }
 
@@ -142,7 +142,7 @@ export interface ResumenEjercicio {
   hoy: SerieDto[]
   anterior: AnteriorDto | null
   evaluacion: Evaluacion
-  /** RN-67: nombre del ejercicio del día que este reemplazó. */
+  /** RN-68: nombre del ejercicio del día que este reemplazó. */
   enLugarDe?: string | null
 }
 

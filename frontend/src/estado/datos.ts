@@ -46,7 +46,7 @@ export function guardarRutina(r: RutinaDto): RutinaDto {
   return r
 }
 
-/** RN-67: catálogo de ejercicios (para elegir un sustituto). Se guarda para poder elegir sin red. */
+/** RN-68: catálogo de ejercicios (para elegir un sustituto). Se guarda para poder elegir sin red. */
 export const catalogoCacheado = () => leer<EjercicioCatalogo[] | null>('cache.catalogo', null)
 
 export async function cargarCatalogo(): Promise<EjercicioCatalogo[]> {
@@ -55,7 +55,7 @@ export async function cargarCatalogo(): Promise<EjercicioCatalogo[]> {
   return datos
 }
 
-/** RN-67: plan de un sustituto con su sesión anterior (en el día o, si nunca se hizo ahí, en otro). */
+/** RN-68: plan de un sustituto con su sesión anterior (en el día o, si nunca se hizo ahí, en otro). */
 export function cargarPlanSustituto(diaId: string, originalId: string, ejercicioId: string): Promise<PlanEjercicio> {
   const q = new URLSearchParams({ dia: diaId, original: originalId, ejercicio: ejercicioId })
   return api.get<PlanEjercicio>(`/api/planes/sustituto?${q}`, 8000)

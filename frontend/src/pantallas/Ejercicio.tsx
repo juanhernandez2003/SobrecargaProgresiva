@@ -38,7 +38,7 @@ function validar(peso: ValorPeso, cantidadTxt: string, medida: Medida): { pesoKg
   return { pesoKg, reps }
 }
 
-/** RN-68: como `validar`, con el peso armado por partes. */
+/** RN-69: como `validar`, con el peso armado por partes. */
 function validarMixto(partes: ValorPeso[], cantidadTxt: string, medida: Medida) {
   const peso = leerPesoMixto(partes)
   const reps = medida === 'TIEMPO' ? leerDuracion(cantidadTxt) : leerNumero(cantidadTxt)
@@ -63,12 +63,12 @@ function pesoSugerido(
   if (!valor) return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG', desglose: null }
   const unidad = unidadDe(valor)
   const desglose = lado === 'der' && !fuente?.izquierda ? fuente?.desglose ?? null : null
-  // RN-65: la serie n de la vez pasada, con un disco más (o 10 % menos en descarga, RN-66) si toca
+  // RN-66: la serie n de la vez pasada, con un disco más (o 10 % menos en descarga, RN-67) si toca
   const cambiado = fuente === anterior[n - 1] ? pesoSegunSugerencia(sug, n, valor.peso, unidad) : null
   if (cambiado === null) return { pesoKg: valor.peso, unidad, desglose }
   const partes = leerDesglose(desglose)
   if (partes && sug?.tipo === 'subir') {
-    // RN-68: con pesos sumados, el disco de más va en la última parte, en su unidad
+    // RN-69: con pesos sumados, el disco de más va en la última parte, en su unidad
     const ultima = partes[partes.length - 1]
     const nuevas = [...partes.slice(0, -1), { ...ultima, valor: ultima.valor + PASO_PESO[ultima.unidad] }]
     return { pesoKg: totalKg(nuevas), unidad, desglose: escribirDesglose(nuevas) }
@@ -86,7 +86,7 @@ function CampoCantidad({
   guia: number | null
   repsMin: number
   etiqueta?: string
-  /** RN-65: meta de hoy; reemplaza a la guía como placeholder y punto de partida de −/+. */
+  /** RN-66: meta de hoy; reemplaza a la guía como placeholder y punto de partida de −/+. */
   meta?: number | null
 }) {
   if (medida === 'TIEMPO') {
@@ -96,7 +96,7 @@ function CampoCantidad({
     return (
       <Stepper etiqueta={etiqueta ?? 'Reps'} valor={valor} onCambio={onCambio} paso={1} min={1} max={REPS_MAX}
         placeholder={String(meta)}
-        // RN-65: con el campo vacío, + pone la meta y − una menos
+        // RN-66: con el campo vacío, + pone la meta y − una menos
         alVacio={(d) => (d > 0 ? meta : Math.max(1, meta - 1))} />
     )
   }
@@ -147,7 +147,7 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
   const total = planeadas(p)
   const n = hoy.length + 1
   const fase = actual.fase
-  // RN-65 y RN-66: lo que toca hoy (con descarga si se eligió)
+  // RN-66 y RN-67: lo que toca hoy (con descarga si se eligió)
   const descarga = (sesion.descargas ?? []).includes(p.ejercicioId)
   const sug = sugerencia(p, descarga)
 
@@ -392,7 +392,7 @@ function Referencia({
   )
 }
 
-/** RN-65: meta de la serie n: "45 lb × 8", "40 lb × 11", "0:45". */
+/** RN-66: meta de la serie n: "45 lb × 8", "40 lb × 11", "0:45". */
 function textoMetaSerie(p: PlanEjercicio, s: Sugerencia, n: number, vista: Vista): string {
   const medida = medidaDe(p)
   const sola = { ...s, metas: [s.metas[n - 1]], deTrabajo: [s.deTrabajo[n - 1] ?? false] }
@@ -407,7 +407,7 @@ function FormSerie({
   p, hoy, n, vista, sug,
 }: { p: PlanEjercicio; hoy: SerieDto[]; n: number; vista: Vista; sug: Sugerencia | null }) {
   const unilateral = !!p.unilateral
-  // RN-50: en un ejercicio unilateral, peso/reps son del lado derecho. RN-68: sin lados, el peso va por partes.
+  // RN-50: en un ejercicio unilateral, peso/reps son del lado derecho. RN-69: sin lados, el peso va por partes.
   const [partes, setPartes] = useState<ValorPeso[]>(() => {
     const s = pesoSugerido(p, hoy, n, 'der', sug)
     return partesIniciales(s.pesoKg, s.unidad, unilateral ? null : s.desglose)

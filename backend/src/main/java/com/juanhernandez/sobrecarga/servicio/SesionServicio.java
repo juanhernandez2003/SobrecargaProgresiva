@@ -96,7 +96,7 @@ public class SesionServicio {
         return SerieDto.de(series.save(serie));
     }
 
-    /** RN-68: el peso puede sumar partes en distintas unidades; no se combina con series unilaterales. */
+    /** RN-69: el peso puede sumar partes en distintas unidades; no se combina con series unilaterales. */
     private static String validarDesglose(GuardarSerieRequest req) {
         if (req.desglose() == null || req.desglose().isBlank()) {
             return null;
@@ -112,7 +112,7 @@ public class SesionServicio {
     }
 
     /**
-     * RN-67: en esta sesión, {@code originalId} se hace con otro ejercicio. Idempotente: repetirla no cambia
+     * RN-68: en esta sesión, {@code originalId} se hace con otro ejercicio. Idempotente: repetirla no cambia
      * nada. Si el sustituto no existe en el catálogo, se crea con el id que generó el teléfono.
      */
     public void sustituir(String sesionId, String originalId, SustituirRequest req) {
@@ -139,7 +139,7 @@ public class SesionServicio {
         }
     }
 
-    /** RN-67: vuelve al ejercicio original, solo si el sustituto no tiene series en la sesión. */
+    /** RN-68: vuelve al ejercicio original, solo si el sustituto no tiene series en la sesión. */
     public void quitarSustitucion(String sesionId, String originalId) {
         sustituciones.findById(Sustitucion.clave(sesionId, originalId)).ifPresent(x -> {
             if (!series.findBySesionIdAndEjercicioIdOrderByNumeroAsc(sesionId, x.getEjercicioId()).isEmpty()) {

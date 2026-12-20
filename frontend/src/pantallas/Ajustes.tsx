@@ -214,7 +214,7 @@ function Recordatorios() {
   )
 }
 
-/** RN-69 */
+/** RN-70 */
 function PantallaEncendida() {
   const activado = useMantenerPantallaActivado()
   return (

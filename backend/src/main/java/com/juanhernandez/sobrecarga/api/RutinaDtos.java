@@ -28,7 +28,7 @@ public final class RutinaDtos {
     public record RutinaDto(List<DiaDto> dias) {
     }
 
-    /** Catálogo; `medida` y `unilateral` sirven para elegir un sustituto (RN-67). */
+    /** Catálogo; `medida` y `unilateral` sirven para elegir un sustituto (RN-68). */
     public record EjercicioDto(String id, String nombre, Medida medida, boolean unilateral) {
     }
 

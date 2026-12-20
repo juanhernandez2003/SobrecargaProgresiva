@@ -11,7 +11,7 @@ function valorParte(v: ValorPeso): number | null {
   return n === null || n < 0 ? null : n
 }
 
-/** RN-68: partes iniciales: las del desglose de la serie de referencia, o una sola con el peso. */
+/** RN-69: partes iniciales: las del desglose de la serie de referencia, o una sola con el peso. */
 export function partesIniciales(pesoKg: number, unidad: Unidad, desglose?: string | null): ValorPeso[] {
   const partes = leerDesglose(desglose)
   return partes ? partes.map((p) => valorInicial(aKg(p.valor, p.unidad), p.unidad)) : [valorInicial(pesoKg, unidad)]
@@ -26,7 +26,7 @@ export interface PesoMixto {
   desglose: string | null
 }
 
-/** RN-18 y RN-68: total en kg (0–1000) y desglose, o null si alguna parte no es válida. */
+/** RN-18 y RN-69: total en kg (0–1000) y desglose, o null si alguna parte no es válida. */
 export function leerPesoMixto(partes: ValorPeso[]): PesoMixto | null {
   const valores: Parte[] = []
   for (const v of partes) {
@@ -40,7 +40,7 @@ export function leerPesoMixto(partes: ValorPeso[]): PesoMixto | null {
 }
 
 /**
- * RN-68: campo de peso con "+ Sumar otro peso" para armarlo con partes en distintas unidades (barra en kg y
+ * RN-69: campo de peso con "+ Sumar otro peso" para armarlo con partes en distintas unidades (barra en kg y
  * discos en lb, por ejemplo). Cada parte tiene su deslizador kg | lb y debajo va el total en las dos unidades.
  */
 export function CampoPesoMixto({ partes, onCambio }: { partes: ValorPeso[]; onCambio: (p: ValorPeso[]) => void }) {

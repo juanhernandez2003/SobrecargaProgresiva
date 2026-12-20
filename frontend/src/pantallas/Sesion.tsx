@@ -136,7 +136,7 @@ export function Sesion({
                   {p.anteriorDia ? <span className="tenue"> · en {p.anteriorDia}</span> : null}
                 </p>
                 {estado === 'pendiente' && (() => {
-                  // RN-65: lo que toca hoy, y RN-66: aviso de estancamiento
+                  // RN-66: lo que toca hoy, y RN-67: aviso de estancamiento
                   const sug = sugerencia(p, (sesion.descargas ?? []).includes(p.ejercicioId))
                   return (
                     <>

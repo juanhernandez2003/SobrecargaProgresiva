@@ -1,4 +1,4 @@
-// RN-69: pantalla siempre encendida mientras haya una sesión en curso (si el teléfono lo permite).
+// RN-70: pantalla siempre encendida mientras haya una sesión en curso (si el teléfono lo permite).
 import { useEffect, useSyncExternalStore } from 'react'
 import { guardar, leer } from './almacen'
 

@@ -68,7 +68,7 @@ public class SesionController {
         return consultas.planes();
     }
 
-    /** RN-67: plan de un ejercicio que se hará en lugar de otro del día. */
+    /** RN-68: plan de un ejercicio que se hará en lugar de otro del día. */
     @GetMapping("/planes/sustituto")
     public PlanEjercicioDto planSustituto(@RequestParam String dia, @RequestParam String original,
                                           @RequestParam String ejercicio) {

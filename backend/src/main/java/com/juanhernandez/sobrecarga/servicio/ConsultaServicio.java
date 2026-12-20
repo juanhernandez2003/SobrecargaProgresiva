@@ -11,6 +11,8 @@ import com.juanhernandez.sobrecarga.api.SesionDtos.ResumenSesionDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SerieDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SesionActivaDto;
 import com.juanhernandez.sobrecarga.api.SesionDtos.SustitucionDto;
+import com.juanhernandez.sobrecarga.api.WidgetDtos.EntrenoWidgetDto;
+import com.juanhernandez.sobrecarga.api.WidgetDtos.WidgetDto;
 import com.juanhernandez.sobrecarga.dominio.CicloRutina;
 import com.juanhernandez.sobrecarga.dominio.CicloRutina.DiaOrden;
 import com.juanhernandez.sobrecarga.dominio.EvaluadorSobrecarga;
@@ -56,7 +58,7 @@ public class ConsultaServicio {
     private final SerieRepositorio series;
     private final SustitucionRepositorio sustituciones;
 
-    /** RN-66: hasta cuántas sesiones seguidas sin sobrecarga se cuentan. */
+    /** RN-67: hasta cuántas sesiones seguidas sin sobrecarga se cuentan. */
     static final int MAX_SIN_SOBRECARGA = 5;
 
     public ConsultaServicio(DiaRutinaRepositorio dias, EjercicioDiaRepositorio ejerciciosDia,
@@ -78,13 +80,7 @@ public class ConsultaServicio {
             ciclo.add(new DiaCicloDto(activos.get(i).getId(), i + 1, activos.get(i).getNombre()));
         }
 
-        Integer ordenUltimo = sesiones.findFirstByFinalizadaEnIsNotNullOrderByIniciadaEnDesc()
-                .flatMap(s -> dias.findById(s.getDiaRutinaId()))
-                .map(DiaRutina::getOrden)
-                .orElse(null);
-        String sugerido = CicloRutina.diaSugerido(
-                activos.stream().map(d -> new DiaOrden(d.getId(), d.getOrden())).toList(), ordenUltimo)
-                .orElse(null);
+        String sugerido = diaSugerido(activos);
 
         SesionActivaDto activa = sesiones.findByFinalizadaEnIsNullOrderByIniciadaEnDesc().stream()
                 .findFirst()
@@ -109,6 +105,20 @@ public class ConsultaServicio {
                 .toList();
     }
 
+    /** RN-65: solo nombres y fechas, sin ids ni datos de las series. Es lo único público de la API. */
+    public WidgetDto widget(LocalDate desde, LocalDate hasta) {
+        List<DiaRutina> activos = dias.findByActivoTrueOrderByOrdenAsc();
+        Map<String, Integer> posiciones = new HashMap<>();
+        for (int i = 0; i < activos.size(); i++) {
+            posiciones.put(activos.get(i).getId(), i + 1);
+        }
+        List<EntrenoWidgetDto> entrenos = calendario(desde, hasta).stream()
+                .map(c -> new EntrenoWidgetDto(c.fecha(), c.diaNombre(), posiciones.get(c.diaRutinaId())))
+                .toList();
+        return new WidgetDto(activos.stream().map(DiaRutina::getNombre).toList(),
+                posiciones.get(diaSugerido(activos)), entrenos);
+    }
+
     /** RN-12 a RN-14: para cada día activo, sus ejercicios con la sesión anterior de cada uno. */
     public List<PlanDiaDto> planes() {
         Map<String, Ejercicio> catalogo = catalogo();
@@ -120,7 +130,7 @@ public class ConsultaServicio {
     }
 
     /**
-     * RN-67: el plan de un ejercicio sustituto: la configuración del original en el día (series, rango, peso
+     * RN-68: el plan de un ejercicio sustituto: la configuración del original en el día (series, rango, peso
      * base) con el nombre y formato del sustituto, y su sesión anterior en ese día o, si nunca se hizo ahí, en
      * cualquier otro.
      */
@@ -158,7 +168,7 @@ public class ConsultaServicio {
         Map<String, Integer> ordenEnDia = new HashMap<>();
         ejerciciosDia.findByDiaIdOrderByOrdenAsc(sesion.getDiaRutinaId())
                 .forEach(e -> ordenEnDia.put(e.getEjercicioId(), e.getOrden()));
-        // RN-67: un sustituto va en el lugar del original y dice a quién reemplazó
+        // RN-68: un sustituto va en el lugar del original y dice a quién reemplazó
         Map<String, String> originalDe = new HashMap<>();
         sustituciones.findBySesionId(sesionId).forEach(x -> {
             originalDe.put(x.getEjercicioId(), x.getEjercicioOriginalId());
@@ -200,13 +210,24 @@ public class ConsultaServicio {
 
     // ---------------------------------------------------------------------------------------------
 
+    /** RN-07: id del día que sigue al de la última sesión terminada, o null si la rutina no tiene días. */
+    private String diaSugerido(List<DiaRutina> activos) {
+        Integer ordenUltimo = sesiones.findFirstByFinalizadaEnIsNotNullOrderByIniciadaEnDesc()
+                .flatMap(s -> dias.findById(s.getDiaRutinaId()))
+                .map(DiaRutina::getOrden)
+                .orElse(null);
+        return CicloRutina.diaSugerido(
+                activos.stream().map(d -> new DiaOrden(d.getId(), d.getOrden())).toList(), ordenUltimo)
+                .orElse(null);
+    }
+
     private PlanEjercicioDto plan(EjercicioDia e, Map<String, Ejercicio> catalogo) {
         Ejercicio ej = catalogo.get(e.getEjercicioId());
         List<Sesion> previas = sesiones.anterioresConEjercicio(e.getDiaId(), e.getEjercicioId(), SIN_LIMITE,
                 PageRequest.of(0, MAX_SIN_SOBRECARGA + 1));
         List<AnteriorDto> historial = new ArrayList<>();
         int sinSobrecarga = 0;
-        // RN-66: sesiones seguidas sin sobrecarga, de la más reciente hacia atrás (se detiene en la primera con
+        // RN-67: sesiones seguidas sin sobrecarga, de la más reciente hacia atrás (se detiene en la primera con
         // sobrecarga o en la primera vez). Las series se cargan solo hasta donde hace falta.
         for (int i = 0; i < previas.size(); i++) {
             historial.add(anteriorDe(previas.get(i), e.getEjercicioId()));

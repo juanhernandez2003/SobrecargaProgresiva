@@ -811,7 +811,7 @@ button.fila-serie:active { opacity: 0.7; }
   .anillo-avance { transition: none; }
 }
 
-/* ---------- RN-65: sugerencia antes de la serie ---------- */
+/* ---------- RN-66: sugerencia antes de la serie ---------- */
 .sugerencia-tarjeta { gap: 6px; border-color: color-mix(in srgb, var(--acento) 35%, var(--borde)); }
 .sugerencia-tarjeta.subir { border-color: color-mix(in srgb, var(--verde) 45%, var(--borde)); background: color-mix(in srgb, var(--verde) 5%, var(--superficie)); }
 .sugerencia-tarjeta.subir .referencia-titulo { color: var(--verde); display: inline-flex; align-items: center; gap: 4px; }
@@ -823,14 +823,14 @@ button.fila-serie:active { opacity: 0.7; }
 .meta-linea.subir .tenue { color: var(--verde); }
 .meta-linea.descarga .tenue { color: var(--ambar); }
 
-/* ---------- RN-66: estancamiento ---------- */
+/* ---------- RN-67: estancamiento ---------- */
 .estancado { border-color: color-mix(in srgb, var(--ambar) 45%, var(--borde)); background: color-mix(in srgb, var(--ambar) 6%, var(--superficie)); }
 .estancado-titulo { font-weight: 700; color: var(--ambar); }
 .estancado-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .estancado-acciones .boton { display: inline-flex; align-items: center; gap: 6px; }
 .estancado-linea { color: var(--ambar); font-size: 13px; }
 
-/* ---------- RN-67: cambiar un ejercicio en la sesión ---------- */
+/* ---------- RN-68: cambiar un ejercicio en la sesión ---------- */
 .en-lugar-de { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 14px; }
 .en-lugar-de p { display: inline-flex; align-items: center; gap: 6px; }
 .en-lugar-de .enlace { padding: 0; }
@@ -844,7 +844,7 @@ button.fila-serie:active { opacity: 0.7; }
 .opcion:active { background: var(--superficie-2); }
 .crear-sustituto { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
 
-/* ---------- RN-68: pesos sumados en kg y lb ---------- */
+/* ---------- RN-69: pesos sumados en kg y lb ---------- */
 .campo-peso-mixto { display: flex; flex-direction: column; gap: 6px; }
 .campo-peso-mixto.mixto { gap: 10px; }
 .parte-peso { position: relative; }

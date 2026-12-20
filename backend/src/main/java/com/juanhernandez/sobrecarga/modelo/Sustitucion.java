@@ -7,7 +7,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 /**
- * RN-67: en una sesión, un ejercicio del día se hizo con otro en su lugar (p. ej. porque la máquina estaba
+ * RN-68: en una sesión, un ejercicio del día se hizo con otro en su lugar (p. ej. porque la máquina estaba
  * ocupada). Las series quedan con el ejercicio sustituto; el original no se toca y su historial sigue intacto.
  */
 @Entity

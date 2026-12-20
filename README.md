@@ -6,7 +6,7 @@ App personal para registrar pesos, repeticiones y descansos en el gym y ver, ser
 - **Backend:** Java 21 + Spring Boot 3.5 + JPA (`backend/`). H2 en archivo para local, PostgreSQL en producción.
 - **Un solo despliegue:** Spring Boot sirve la API en `/api` y el front compilado en `/` (ver `Dockerfile`).
 
-Las reglas de negocio (RN-01 a RN-69) están en `docs/reglas-de-negocio.md`. El código las cita por número.
+Las reglas de negocio (RN-01 a RN-70) están en `docs/reglas-de-negocio.md`. El código las cita por número.
 
 ```
 backend/
@@ -115,3 +115,11 @@ Para activarlo, en GitHub: **Settings → Secrets and variables → Actions → 
 | `APP_API_KEY` | la misma `APP_API_KEY` de Render |
 
 Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → Run workflow**. Para restaurar uno: descárgalo de la rama `respaldos` y usa Ajustes → Importar.
+
+## Widget del iPhone
+
+`GET /api/widget` es la única ruta con datos que no pide API key (RN-65). Devuelve solo los nombres de los días del ciclo, cuál toca y las fechas de los entrenos de las últimas 5 semanas:
+
+```json
+{ "ciclo": ["Push", "Pull", "Legs"], "sugerido": 3, "entrenos": [{ "fecha": "2026-12-14", "nombre": "Push", "posicion": 1 }] }
+```

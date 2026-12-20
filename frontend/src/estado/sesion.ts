@@ -38,7 +38,7 @@ export interface SesionLocal {
   transicion?: { desde: number; tras: string } | null
   /** RN-64: descanso ya medido (al tocar "Empezar"), que se guarda con la primera serie de ese ejercicio. */
   transicionPendiente?: { ejercicioId: string; desde: number; hasta: number; tras: string } | null
-  /** RN-66: ejercicios en los que hoy se eligió bajar 10 % el peso. */
+  /** RN-67: ejercicios en los que hoy se eligió bajar 10 % el peso. */
   descargas?: string[]
 }
 
@@ -159,7 +159,7 @@ export function iniciarSesion(dia: DiaCiclo, plan: PlanEjercicio[]): void {
 
 /** Reconstruye en el teléfono una sesión que el servidor tiene en curso (p. ej. si se borró el almacenamiento). */
 export function restaurarSesion(activa: SesionActivaDto, dia: DiaCiclo, planDia: PlanEjercicio[]): void {
-  // RN-67: las sustituciones de la sesión reemplazan al ejercicio original en el plan
+  // RN-68: las sustituciones de la sesión reemplazan al ejercicio original en el plan
   const plan = planDia.map((p) => {
     const x = (activa.sustituciones ?? []).find((y) => y.ejercicioOriginalId === p.ejercicioId)
     return x ? planDeSustituto(p, { ejercicioId: x.ejercicioId, nombre: x.nombre, medida: x.medida ?? 'REPS', unilateral: !!x.unilateral }) : p
@@ -320,7 +320,7 @@ export function borrarSerie(id: string): void {
   encolar({ metodo: 'DELETE', ruta: `/api/series/${id}`, descripcion: `Borrar serie ${borrada.numero}` })
 }
 
-/** RN-66: bajar (o volver a subir) 10 % el peso de hoy en un ejercicio estancado. */
+/** RN-67: bajar (o volver a subir) 10 % el peso de hoy en un ejercicio estancado. */
 export function alternarDescarga(ejercicioId: string): void {
   if (!estado) return
   const actuales = estado.descargas ?? []
@@ -338,7 +338,7 @@ export interface Sustituto {
 }
 
 /**
- * RN-67: plan local de un sustituto: la configuración del original en el día (series, rango, peso base) con el
+ * RN-68: plan local de un sustituto: la configuración del original en el día (series, rango, peso base) con el
  * nombre y formato del sustituto. Sin sesión anterior hasta que llegue la del servidor.
  */
 function planDeSustituto(original: PlanEjercicio, x: Sustituto): PlanEjercicio {
@@ -360,7 +360,7 @@ function reemplazarEnPlan(s: SesionLocal, viejoId: string, nuevo: PlanEjercicio)
 }
 
 /**
- * RN-67: hoy se hace otro ejercicio en lugar de `ejercicioId` (solo si todavía no tiene series). Las series
+ * RN-68: hoy se hace otro ejercicio en lugar de `ejercicioId` (solo si todavía no tiene series). Las series
  * quedan con el sustituto y el historial del original no se toca. `nuevo` = el ejercicio no existía y el
  * servidor lo crea con ese id.
  */
@@ -383,7 +383,7 @@ export function sustituirEjercicio(ejercicioId: string, x: Sustituto, nuevo: boo
   return plan
 }
 
-/** RN-67: cuando llega del servidor, el plan del sustituto trae su sesión anterior. */
+/** RN-68: cuando llega del servidor, el plan del sustituto trae su sesión anterior. */
 export function completarPlanSustituto(recibido: PlanEjercicio): void {
   if (!estado) return
   const entrada = estado.plan.find((p) => p.ejercicioId === recibido.ejercicioId && p.original)
@@ -394,7 +394,7 @@ export function completarPlanSustituto(recibido: PlanEjercicio): void {
   })
 }
 
-/** RN-67: deshace la sustitución (solo si el sustituto no tiene series). */
+/** RN-68: deshace la sustitución (solo si el sustituto no tiene series). */
 export function volverAlOriginal(sustitutoId: string): void {
   if (!estado) return
   const entrada = estado.plan.find((p) => p.ejercicioId === sustitutoId)

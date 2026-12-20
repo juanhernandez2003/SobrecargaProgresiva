@@ -20,9 +20,9 @@ const trazos: Record<string, string> = {
   compartir: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   comparar: 'M12 3v18M4 6h5v12H4zM15 6h5v12h-5z',
   cerrar: 'M6 6l12 12M18 6L6 18',
-  // RN-67: dos flechas que se cruzan (cambiar un ejercicio por otro)
+  // RN-68: dos flechas que se cruzan (cambiar un ejercicio por otro)
   cambiar: 'M4 7h13l-3-3M20 17H7l3 3',
-  // RN-65: flecha hacia arriba sobre una barra (subir peso)
+  // RN-66: flecha hacia arriba sobre una barra (subir peso)
   subir: 'M12 19V7M7 11l5-5 5 5M5 21h14',
   buscar: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
 }

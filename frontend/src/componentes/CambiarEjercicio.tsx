@@ -9,7 +9,7 @@ import { Icono } from './Icono'
 const clave = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase()
 
 /**
- * RN-67: hacer otro ejercicio en lugar de `p` solo por hoy (p. ej. la máquina está ocupada). Se elige del
+ * RN-68: hacer otro ejercicio en lugar de `p` solo por hoy (p. ej. la máquina está ocupada). Se elige del
  * catálogo o se crea uno nuevo. La rutina no cambia y el historial del original queda intacto.
  */
 export function CambiarEjercicio({

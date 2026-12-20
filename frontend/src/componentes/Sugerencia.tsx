@@ -11,11 +11,11 @@ function metasTexto(metas: number[], medida: Medida): string {
   return new Set(metas).size === 1 ? cant(metas[0], medida) : metas.map((m) => cant(m, medida)).join(' · ')
 }
 
-/** RN-65: lo que toca hoy, en una línea: "45 lb × 8–12", "40 lb × 11 · 11 · 10", "13 reps". */
+/** RN-66: lo que toca hoy, en una línea: "45 lb × 8–12", "40 lb × 11 · 11 · 10", "13 reps". */
 export function textoMeta(p: PlanEjercicio, s: Sugerencia, vista: Vista): string {
   const medida = p.medida ?? 'REPS'
   const u = unidadVisible(vista, s.unidad)
-  // RN-68: como se registró, un peso sumado se muestra por partes
+  // RN-69: como se registró, un peso sumado se muestra por partes
   const partes = vista === 'original' ? leerDesglose(s.desglose) : null
   const peso = partes
     ? `${textoDesglose(partes)} × `
@@ -35,14 +35,14 @@ const TITULOS: Record<Sugerencia['tipo'], string> = {
   descarga: 'Hoy: descarga',
 }
 
-/** RN-65: tarjeta antes de empezar con el peso y las reps que tocan hoy y por qué. */
+/** RN-66: tarjeta antes de empezar con el peso y las reps que tocan hoy y por qué. */
 export function TarjetaSugerencia({ p, s, vista }: { p: PlanEjercicio; s: Sugerencia; vista: Vista }) {
   const medida = p.medida ?? 'REPS'
   const u = unidadVisible(vista, s.unidad)
   const peso = (kg: number) => `${numPeso(kg, u, u === s.unidad && !s.desglose)} ${etiquetaUnidad(u)}`
   const tope = cant(p.repsMax, medida)
   const unidadReps = medida === 'TIEMPO' ? '' : ' reps'
-  // RN-68: con pesos sumados, el disco de más va en la última parte (en su unidad)
+  // RN-69: con pesos sumados, el disco de más va en la última parte (en su unidad)
   const partes = leerDesglose(s.desglose)
   const uPaso = partes ? partes[partes.length - 1].unidad : s.unidad
   const paso = `${PASO_PESO[uPaso]} ${etiquetaUnidad(uPaso)}`
@@ -67,7 +67,7 @@ export function TarjetaSugerencia({ p, s, vista }: { p: PlanEjercicio; s: Sugere
   )
 }
 
-/** RN-66: aviso cuando el ejercicio lleva 3 o más sesiones seguidas sin sobrecarga. */
+/** RN-67: aviso cuando el ejercicio lleva 3 o más sesiones seguidas sin sobrecarga. */
 export function TarjetaEstancamiento({
   sesiones, descarga, puedeCambiar, onDescarga, onCambiar,
 }: {

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * RN-68: un peso armado con partes en distintas unidades, p. ej. barra de 20 kg + discos de 25 lb. Se guarda
+ * RN-69: un peso armado con partes en distintas unidades, p. ej. barra de 20 kg + discos de 25 lb. Se guarda
  * como texto "20:KG+25:LB" con los números tal como se escribieron; el total en kg va en el peso de la serie.
  */
 public final class Desglose {

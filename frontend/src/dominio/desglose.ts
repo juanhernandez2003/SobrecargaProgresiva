@@ -1,4 +1,4 @@
-// RN-68: peso armado con partes en distintas unidades (barra en kg + discos en lb). Se guarda como
+// RN-69: peso armado con partes en distintas unidades (barra en kg + discos en lb). Se guarda como
 // "20:KG+25:LB" con los números tal como se escribieron; el peso de la serie es el total en kg.
 import type { Unidad } from '../api/tipos'
 import { aKg, etiquetaUnidad, num } from './formato'

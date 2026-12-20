@@ -43,7 +43,7 @@ public interface SesionRepositorio extends JpaRepository<Sesion, String> {
                                         @Param("antes") Instant antes,
                                         Pageable pagina);
 
-    /** RN-67: como {@link #anterioresConEjercicio}, pero en cualquier día de rutina (para un sustituto sin historial en el día). */
+    /** RN-68: como {@link #anterioresConEjercicio}, pero en cualquier día de rutina (para un sustituto sin historial en el día). */
     @Query("""
             select s from Sesion s
             where s.finalizadaEn is not null

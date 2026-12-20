@@ -46,7 +46,7 @@ public record RespaldoDto(
                          List<DropR> drops, DropR izquierda, Integer transicionSeg, String desglose) {
     }
 
-    /** RN-67. Null en respaldos antiguos. */
+    /** RN-68. Null en respaldos antiguos. */
     public record SustitucionR(String sesionId, String ejercicioOriginalId, String ejercicioId) {
     }
 

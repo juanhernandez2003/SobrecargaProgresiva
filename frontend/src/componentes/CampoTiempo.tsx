@@ -17,7 +17,7 @@ export function CampoTiempo({
   /** Sin guía, −/+ parten de aquí (el mínimo del rango objetivo). */
   porDefecto?: number
   etiqueta?: string
-  /** RN-65: meta de hoy. Con el campo vacío, + la pone y − pone 5 s menos; también es el placeholder. */
+  /** RN-66: meta de hoy. Con el campo vacío, + la pone y − pone 5 s menos; también es el placeholder. */
   meta?: number | null
 }) {
   const [inicio, setInicio] = useState<number | null>(null)
