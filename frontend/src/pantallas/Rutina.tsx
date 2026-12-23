@@ -5,6 +5,7 @@ import { avisar } from '../componentes/Aviso'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
+import { unidadPreferida } from '../dominio/preferencia'
 import { colorDia, duracionEditable, leerDuracion, leerNumero, textoObjetivo, textoPeso } from '../dominio/formato'
 import { guardarRutina, rutinaCacheada } from '../estado/datos'
 
@@ -243,7 +244,7 @@ function FormEjercicio({
   const [repsMin, setRepsMin] = useState(editable(inicial?.repsMin, '8'))
   const [repsMax, setRepsMax] = useState(editable(inicial?.repsMax, '12'))
   // RN-02: unidad preferida del ejercicio; libras por defecto, que es como vienen los implementos del gym
-  const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(inicial?.pesoBase ?? 0, inicial?.unidad ?? 'LB'))
+  const [peso, setPeso] = useState<ValorPeso>(() => valorInicial(inicial?.pesoBase ?? 0, inicial?.unidad ?? unidadPreferida()))
 
   const tiempo = medida === 'TIEMPO'
   const leer = tiempo ? leerDuracion : leerNumero

@@ -5,7 +5,7 @@ import {
   borrarPesoCorporal, guardarPesoCorporal, PESO_CORPORAL_MAX_KG, PESO_CORPORAL_MIN_KG, usePesosCorporales,
 } from '../estado/pesoCorporal'
 import { avisar } from './Aviso'
-import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from './CampoPeso'
+import { CampoPeso, pesoEnKg, valorPreferido, valorVacio, type ValorPeso } from './CampoPeso'
 
 /** Para el peso corporal, −/+ mueven de a 0.1 kg o 0.2 lb. */
 const PASOS: Record<Unidad, number> = { KG: 0.1, LB: 0.2 }
@@ -33,7 +33,8 @@ export function FormPeso({
   const delDia = pesos.find((p) => p.fecha === fecha)
   const base = delDia ?? pesos.find((p) => p.fecha < fecha) ?? pesos[0]
   const [peso, setPeso] = useState<ValorPeso>(() =>
-    base ? valorInicial(base.peso, unidadDe(base)) : { texto: '', unidad: 'KG', kgExacto: null, origen: 'KG' },
+    // RN-71: en la unidad preferida
+    base ? valorPreferido(base.peso, unidadDe(base)) : valorVacio(),
   )
   const [borrando, setBorrando] = useState(false)
   const kg = pesoEnKg(peso)

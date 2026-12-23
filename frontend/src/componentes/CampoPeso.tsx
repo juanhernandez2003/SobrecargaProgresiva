@@ -1,5 +1,6 @@
 import type { Unidad } from '../api/tipos'
 import { aKg, etiquetaUnidad, leerNumero, numPeso, otraUnidad } from '../dominio/formato'
+import { unidadPreferida } from '../dominio/preferencia'
 import { Stepper } from './Stepper'
 
 export const PESO_MAX_KG = 1000
@@ -18,6 +19,22 @@ export interface ValorPeso {
 
 export function valorInicial(pesoKg: number, unidad: Unidad): ValorPeso {
   return { texto: numPeso(pesoKg, unidad, true), unidad, kgExacto: pesoKg, origen: unidad }
+}
+
+/**
+ * RN-71: valor inicial en la unidad preferida. Si el peso se registró en la otra unidad, se convierte como lo
+ * haría el deslizador: el kg exacto se conserva, así que sin tocarlo el peso es el mismo y volver a la unidad
+ * original lo muestra tal cual.
+ */
+export function valorPreferido(pesoKg: number, registrada: Unidad = unidadPreferida()): ValorPeso {
+  const u = unidadPreferida()
+  return { texto: numPeso(pesoKg, u, u === registrada), unidad: u, kgExacto: pesoKg, origen: registrada }
+}
+
+/** Campo vacío en la unidad preferida (RN-71). */
+export function valorVacio(): ValorPeso {
+  const u = unidadPreferida()
+  return { texto: '', unidad: u, kgExacto: null, origen: u }
 }
 
 /** Peso en kg del campo, o null si no es válido (RN-18). */

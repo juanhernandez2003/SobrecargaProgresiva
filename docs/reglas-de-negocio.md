@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-70 reglas en 25 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
+71 reglas en 26 grupos. El código las cita por su número (RN-xx): cualquier cambio de comportamiento empieza por cambiar la regla aquí.
 
 ## A. Rutina
 
@@ -28,7 +28,7 @@
 
 ## D. Registro de series
 
-- **RN-16** El peso viene precargado, en la unidad en que se registró, con el de la serie n anterior (con un disco más si toca subir, RN-66, o 10 % menos en descarga, RN-67); si no existe, con el de la última serie de hoy en ese ejercicio; si no, con la última serie de la sesión anterior; y si no, con el peso base en la unidad del ejercicio. Los botones lo mueven de a 2.5 kg o de a 5 lb, y también se puede escribir.
+- **RN-16** El peso viene precargado, en la unidad preferida (RN-71), con el de la serie n anterior (con un disco más si toca subir, RN-66, o 10 % menos en descarga, RN-67); si no existe, con el de la última serie de hoy en ese ejercicio; si no, con la última serie de la sesión anterior; y si no, con el peso base. Los botones lo mueven de a 2.5 kg o de a 5 lb, y también se puede escribir.
 - **RN-17** Las reps empiezan vacías y muestran como guía la meta de hoy para esa serie (RN-66). Con el campo vacío, "+" pone la meta y "−" la meta − 1. Sin sesión anterior, parten del mínimo del rango objetivo.
 - **RN-18** Validación: peso entre 0 y 1000 kg (2204 lb); reps enteras entre 1 y 200.
 - **RN-19** "Terminar serie" guarda la serie y arranca el descanso en un solo toque. En la última serie planeada, en vez de descanso abre la evaluación de sobrecarga (RN-28).
@@ -68,7 +68,7 @@
 
 - **RN-39** Cada peso se registra en kg o en lb con un deslizador **kg | lb** junto al campo. Internamente se guarda en kg con precisión completa, junto con la unidad en que se registró (1 lb = 0.45359237 kg exactos), así nunca se pierde lo que se escribió.
 - **RN-40** Al registrar, debajo del campo se ve la equivalencia en la otra unidad ("≈ 43.1 kg"). Mover el deslizador convierte el número escrito (95 lb → 43.1 kg) y volver a la unidad original lo devuelve exacto (95 lb), sin errores de redondeo. Cada serie guarda su propia unidad, así que se puede cambiar de una serie a otra.
-- **RN-41** Un desplegable ("Como se registró", "En kg", "En lb") decide cómo se ven todos los pesos: sesión anterior, referencia, series de hoy, listado, comparación, pop-up y resumen del calendario. La elección se recuerda y aplica en toda la app. En su unidad original el peso se muestra exacto; convertido, con un decimal. Si un grupo de series mezcla unidades y se ve "como se registró", el resumen va en kg.
+- **RN-41** Un desplegable ("Como se registró", "En kg", "En lb") decide cómo se ven todos los pesos: sesión anterior, referencia, series de hoy, listado, comparación, pop-up y resumen del calendario. La elección se recuerda y aplica en toda la app. En su unidad original el peso se muestra exacto; convertido, con un decimal. Un peso sumado en kg y lb (RN-69) no tiene una sola unidad de registro: "Como se registró" lo muestra como total en la unidad preferida (RN-71). Si un grupo de series mezcla unidades y se ve "como se registró", el resumen va en kg.
 - **RN-42** La regla de sobrecarga (RN-25 a RN-29) compara siempre en kg, así que cambiar de unidad entre sesiones no altera el resultado: 45 lb (20.4 kg) supera a 20 kg. Los valores del pop-up (volumen, faltante y peso de la serie adicional) se muestran en la unidad elegida.
 
 ## J. Días con el mismo nombre
@@ -141,8 +141,12 @@
 
 ## X. Pesos sumados en kg y lb
 
-- **RN-69** Al registrar una serie (no unilateral), "+ Sumar otro peso" agrega otra parte al peso, cada una con su deslizador kg | lb (hasta 6 partes; p. ej. barra de 20 kg + discos de 25 lb). Debajo se ve el total en kg y en lb. La serie guarda el total en kg (para la regla de sobrecarga, RN-42) y el desglose tal como se escribió; "Como se registró" la muestra por partes ("20 kg + 25 lb × 10") y en kg o lb, el total. La serie siguiente y la próxima sesión vienen precargadas con las mismas partes; al subir (RN-66) el disco de más va en la última parte. Las bajadas del dropset se comparan con el total.
+- **RN-69** Al registrar una serie (no unilateral), "+ Sumar otro peso" agrega otra parte al peso, cada una con su deslizador kg | lb (hasta 6 partes; p. ej. barra de 20 kg + discos de 25 lb). Debajo se ve el total en kg y en lb. La serie guarda el total en kg (para la regla de sobrecarga, RN-42) y el desglose tal como se escribió; la serie siempre se muestra como un solo total: "Como se registró", en la unidad preferida (RN-71: "69.1 lb × 10"), y en kg o lb, convertido. La serie siguiente y la próxima sesión vienen precargadas con ese total en una sola parte, en la unidad preferida (se pueden volver a sumar partes); al subir (RN-66) el disco de más va en la unidad de la primera parte. Al corregir una serie ya guardada se ven sus partes como se escribieron. Las bajadas del dropset se comparan con el total.
 
 ## Y. Pantalla
 
 - **RN-70** Mientras haya una sesión en curso, la pantalla del teléfono no se apaga (Screen Wake Lock), en cualquier pantalla de la app. Se puede desactivar en Ajustes. En el iPhone necesita iOS 18.4 o más reciente para la app instalada en la pantalla de inicio; si iOS suelta el bloqueo al salir de la app, se vuelve a pedir al regresar o con el siguiente toque.
+
+## Z. Unidad preferida
+
+- **RN-71** En Ajustes se elige la unidad de peso preferida: libras (por defecto, porque en el gym los implementos casi siempre vienen en lb) o kilos. Se guarda en el teléfono. Todo campo de peso arranca en esa unidad: el peso de cada serie (los dos lados en unilaterales), las bajadas del dropset, el peso corporal y el peso base de un ejercicio nuevo. Si el peso precargado se registró en la otra unidad, se convierte como lo haría el deslizador (con un decimal, conservando el valor exacto: sin tocarlo, el peso es el mismo, y volver a su unidad lo muestra tal cual). En cada campo se puede cambiar la unidad para ese peso con el deslizador kg | lb (RN-39). El disco de más al subir (RN-66) va en la unidad en que se registró la vez pasada, que es la de los discos del gym. Las series ya guardadas no cambian y se siguen mostrando como se registraron (RN-41), salvo los pesos sumados (RN-69).

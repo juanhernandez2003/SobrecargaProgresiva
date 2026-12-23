@@ -4,6 +4,8 @@ import { avisar, Avisos } from './componentes/Aviso'
 import { duracionEntreno } from './dominio/formato'
 import { procesar } from './estado/cola'
 import { useMantenerPantalla } from './estado/pantalla'
+// RN-71: aplica la unidad preferida guardada antes de pintar cualquier campo de peso
+import './estado/unidadPreferida'
 import { sesionActual, useSesion, type UltimaFinalizada } from './estado/sesion'
 import { Ajustes } from './pantallas/Ajustes'
 import { Ejercicio } from './pantallas/Ejercicio'

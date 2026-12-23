@@ -1,3 +1,4 @@
+import { cambiarUnidadPreferida, useUnidadPreferida } from '../estado/unidadPreferida'
 import { cambiarMantenerPantalla, useMantenerPantallaActivado, wakeLockDisponible } from '../estado/pantalla'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, guardarClave, obtenerClave } from '../api/cliente'
@@ -73,6 +74,8 @@ export function Ajustes({ onVolver }: { onVolver: () => void }) {
         </div>
         <span className="barra-hueco" />
       </header>
+
+      <UnidadPreferida />
 
       <Recordatorios />
 
@@ -210,6 +213,29 @@ function Recordatorios() {
       </p>
       {fila('Peso corporal', perfil.recordatorioPeso, perfil.diaPeso, (f, d) => guardarPerfil({ recordatorioPeso: f, diaPeso: d }))}
       {fila('Fotos de progreso', perfil.recordatorioFotos, perfil.diaFotos, (f, d) => guardarPerfil({ recordatorioFotos: f, diaFotos: d }))}
+    </section>
+  )
+}
+
+/** RN-71 */
+function UnidadPreferida() {
+  const unidad = useUnidadPreferida()
+  return (
+    <section className="tarjeta">
+      <h2 className="titulo-seccion">Unidad de peso</h2>
+      <div className="segmento" role="radiogroup" aria-label="Unidad preferida" data-valor={unidad}>
+        <span className="segmento-pulgar" aria-hidden />
+        {(['LB', 'KG'] as const).map((u) => (
+          <button key={u} type="button" role="radio" aria-checked={unidad === u} className={unidad === u ? 'activa' : ''}
+            onClick={() => cambiarUnidadPreferida(u)}>
+            {u === 'LB' ? 'Libras (lb)' : 'Kilos (kg)'}
+          </button>
+        ))}
+      </div>
+      <p className="tenue pequeno">
+        Todo peso que vayas a escribir arranca en {unidad === 'LB' ? 'libras' : 'kilos'}; en cada campo lo puedes cambiar con
+        el deslizador kg | lb. Los pesos sumados en kg y lb se muestran como un total en esta unidad.
+      </p>
     </section>
   )
 }

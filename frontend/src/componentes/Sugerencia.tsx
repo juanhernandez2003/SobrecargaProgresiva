@@ -1,6 +1,6 @@
 import type { Medida, PlanEjercicio } from '../api/tipos'
-import { leerDesglose, textoDesglose } from '../dominio/desglose'
 import { duracion, etiquetaUnidad, numPeso, unidadVisible, type Vista } from '../dominio/formato'
+import { unidadPreferida } from '../dominio/preferencia'
 import { PASO_PESO, type Sugerencia } from '../dominio/progresion'
 import { Icono } from './Icono'
 
@@ -14,12 +14,9 @@ function metasTexto(metas: number[], medida: Medida): string {
 /** RN-66: lo que toca hoy, en una línea: "45 lb × 8–12", "40 lb × 11 · 11 · 10", "13 reps". */
 export function textoMeta(p: PlanEjercicio, s: Sugerencia, vista: Vista): string {
   const medida = p.medida ?? 'REPS'
-  const u = unidadVisible(vista, s.unidad)
-  // RN-69: como se registró, un peso sumado se muestra por partes
-  const partes = vista === 'original' ? leerDesglose(s.desglose) : null
-  const peso = partes
-    ? `${textoDesglose(partes)} × `
-    : s.pesoKg > 0 ? `${numPeso(s.pesoKg, u, u === s.unidad && !s.desglose)} ${etiquetaUnidad(u)} × ` : ''
+  // RN-69 y RN-71: un peso sumado en kg y lb se muestra como total en la unidad preferida
+  const u = unidadVisible(vista, s.mixto ? unidadPreferida() : s.unidad)
+  const peso = s.pesoKg > 0 ? `${numPeso(s.pesoKg, u, u === s.unidad && !s.mixto)} ${etiquetaUnidad(u)} × ` : ''
   const reps =
     s.tipo === 'subir'
       ? medida === 'TIEMPO' ? `${duracion(p.repsMin)}–${duracion(p.repsMax)}` : `${p.repsMin}–${p.repsMax}`
@@ -38,14 +35,12 @@ const TITULOS: Record<Sugerencia['tipo'], string> = {
 /** RN-66: tarjeta antes de empezar con el peso y las reps que tocan hoy y por qué. */
 export function TarjetaSugerencia({ p, s, vista }: { p: PlanEjercicio; s: Sugerencia; vista: Vista }) {
   const medida = p.medida ?? 'REPS'
-  const u = unidadVisible(vista, s.unidad)
-  const peso = (kg: number) => `${numPeso(kg, u, u === s.unidad && !s.desglose)} ${etiquetaUnidad(u)}`
+  const u = unidadVisible(vista, s.mixto ? unidadPreferida() : s.unidad)
+  const peso = (kg: number) => `${numPeso(kg, u, u === s.unidad && !s.mixto)} ${etiquetaUnidad(u)}`
   const tope = cant(p.repsMax, medida)
   const unidadReps = medida === 'TIEMPO' ? '' : ' reps'
-  // RN-69: con pesos sumados, el disco de más va en la última parte (en su unidad)
-  const partes = leerDesglose(s.desglose)
-  const uPaso = partes ? partes[partes.length - 1].unidad : s.unidad
-  const paso = `${PASO_PESO[uPaso]} ${etiquetaUnidad(uPaso)}`
+  // El disco de más va en la unidad en que se registró la vez pasada (la de los discos del gym)
+  const paso = `${PASO_PESO[s.unidad]} ${etiquetaUnidad(s.unidad)}`
   let motivo: string
   if (s.tipo === 'subir') {
     motivo = `La vez pasada llegaste a ${tope}${unidadReps} en todas las series con ${peso(s.pesoAnteriorKg)}. Con ${paso} más, la meta vuelve a ${cant(p.repsMin, medida)}${unidadReps}.`

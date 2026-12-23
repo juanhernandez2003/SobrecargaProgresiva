@@ -1,4 +1,4 @@
-import { leerDesglose, textoDesglose } from './desglose'
+import { unidadPreferida } from './preferencia'
 import type { AnteriorDto, DropDto, LadoDto, Medida, SerieDto, Unidad } from '../api/tipos'
 
 /** RN-12: '2026-11-27' → '27/11' */
@@ -50,6 +50,13 @@ export const otraUnidad = (u: Unidad): Unidad => (u === 'LB' ? 'KG' : 'LB')
 export const unidadVisible = (vista: Vista, original: Unidad): Unidad => (vista === 'original' ? original : vista)
 
 /**
+ * RN-69 y RN-71: unidad "como se registró" de una serie. Un peso sumado en kg y lb no tiene una sola unidad
+ * de registro: se muestra como total en la unidad preferida.
+ */
+export const unidadDeRegistro = (s: { unidad?: Unidad | null; desglose?: string | null }): Unidad =>
+  s.desglose ? unidadPreferida() : unidadDe(s)
+
+/**
  * RN-41: número de un peso en la unidad pedida. En la unidad en que se registró se muestra tal cual
  * (`exacto`); convertido, con un decimal.
  */
@@ -99,11 +106,8 @@ export function textoSerie(
   const tiempo = medida === 'TIEMPO'
   if (s.izquierda) return textoUnilateral(s.izquierda, s, vista, medida)
   if (s.peso === 0) return tiempo ? duracion(s.reps) : `${s.reps} reps`
-  const original = unidadDe(s)
+  const original = unidadDeRegistro(s)
   const u = unidadVisible(vista, original)
-  // RN-69: como se registró, un peso sumado se muestra por partes ("20 kg + 25 lb × 10")
-  const partes = vista === 'original' ? leerDesglose(s.desglose) : null
-  if (partes) return `${textoDesglose(partes)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
   // un total armado por partes no es un número "exacto" en ninguna unidad: va con un decimal
   return `${textoPeso(s.peso, u, u === original && !s.desglose)} × ${tiempo ? duracion(s.reps) : s.reps}${textoDrops(s.drops, u)}`
 }
@@ -143,9 +147,9 @@ export function pesoBajada(previoKg: number, u: Unidad): number {
 }
 
 /** Unidad en que se muestra un grupo de series: la de la vista, o la común si es 'original' (kg si se mezclan). */
-export function unidadDeGrupo(series: Pick<SerieDto, 'unidad'>[], vista: Vista): Unidad {
+export function unidadDeGrupo(series: Pick<SerieDto, 'unidad' | 'desglose'>[], vista: Vista): Unidad {
   if (vista !== 'original') return vista
-  const unidades = new Set(series.map(unidadDe))
+  const unidades = new Set(series.map(unidadDeRegistro))
   return unidades.size === 1 ? [...unidades][0] : 'KG'
 }
 
@@ -163,10 +167,7 @@ export function resumenSeries(series: SerieDto[], vista: Vista, medida: Medida =
   const pesos = lados.map((s) => s.peso)
   const u = unidadDeGrupo(series, vista)
   const exacto = series.every((s) => unidadDe(s) === u && !s.desglose)
-  // RN-69: si todas las series llevan el mismo peso sumado, como se registró se muestra por partes
-  const desgloses = new Set(series.map((s) => s.desglose ?? ''))
-  const partes = vista === 'original' && desgloses.size === 1 ? leerDesglose(series[0].desglose) : null
-  const pesoTxt = partes ? textoDesglose(partes) :
+  const pesoTxt =
     Math.max(...pesos) === 0
       ? medida === 'TIEMPO' ? 'sin peso' : 'peso corporal'
       : rango(numPeso(Math.min(...pesos), u, exacto), numPeso(Math.max(...pesos), u, exacto), etiquetaUnidad(u))

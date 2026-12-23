@@ -553,6 +553,7 @@ button.fila-serie:active { opacity: 0.7; }
   transition: transform 220ms var(--sale);
 }
 .segmento[data-valor='TIEMPO'] .segmento-pulgar { transform: translateX(100%); }
+.segmento[data-valor='KG'] .segmento-pulgar { transform: translateX(100%); }
 .segmento button { position: relative; z-index: 1; font-size: 15px; font-weight: 700; color: var(--tenue); transition: color 220ms; }
 .segmento button.activa { color: var(--acento-texto); }
 

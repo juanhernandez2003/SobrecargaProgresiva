@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PlanEjercicio, SerieDto } from '../api/tipos'
 import { escribirDesglose, leerDesglose, textoDesglose, totalKg } from './desglose'
 import { KG_POR_LB, textoSerie } from './formato'
+import { fijarUnidadPreferida } from './preferencia'
 import { estancado, pesoDescarga, pesoMas, pesoSegunSugerencia, sugerencia } from './progresion'
 
 const lb = (v: number) => v * KG_POR_LB
@@ -108,10 +109,24 @@ describe('RN-69: pesos sumados en kg y lb', () => {
     expect(leerDesglose('20:G+25:LB')).toBeNull()
   })
 
-  it('como se registró se muestra por partes; en otra vista, el total', () => {
+  it('RN-71: como se registró, un peso sumado se muestra como total en la unidad preferida', () => {
     const s = serie(1, 20 + lb(25), 10, { desglose: '20:KG+25:LB' })
-    expect(textoSerie(s, 'original')).toBe('20 kg + 25 lb × 10')
-    expect(textoSerie(s, 'KG')).toBe('31.3 kg × 10')
+    fijarUnidadPreferida('LB')
+    expect(textoSerie(s, 'original')).toBe('69.1 lb × 10')
+    fijarUnidadPreferida('KG')
+    expect(textoSerie(s, 'original')).toBe('31.3 kg × 10')
     expect(textoSerie(s, 'LB')).toBe('69.1 lb × 10')
+    // una serie normal sigue en la unidad en que se registró, sin importar la preferida
+    expect(textoSerie(serie(2, lb(45), 8, { unidad: 'LB' }), 'original')).toBe('45 lb × 8')
+    fijarUnidadPreferida('LB')
+  })
+
+  it('RN-71: la sugerencia de un peso sumado se muestra como total y el disco va en la unidad de registro', () => {
+    fijarUnidadPreferida('KG')
+    const s = sugerencia(plan([1, 2].map((n) => serie(n, 20 + lb(25), 12, { desglose: '20:KG+25:LB' }))))!
+    expect(s.tipo).toBe('subir')
+    expect(s.mixto).toBe(true)
+    expect(s.pesoKg).toBeCloseTo(22.5 + lb(25), 9)
+    fijarUnidadPreferida('LB')
   })
 })

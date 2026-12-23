@@ -1,6 +1,5 @@
 // RN-66: sugerencia antes de empezar (doble progresión) y RN-67: estancamiento.
 import type { PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
-import { escribirDesglose, leerDesglose } from './desglose'
 import { aKg, desdeKg, unidadDe } from './formato'
 
 /** Lo que sube o baja el peso: un disco de 2.5 kg o de 5 lb. */
@@ -26,8 +25,8 @@ export interface Sugerencia {
   metasIzq: number[] | null
   /** Qué series fueron con el peso de trabajo: esas cambian de peso al subir o al bajar. */
   deTrabajo: boolean[]
-  /** RN-69: si el peso de trabajo se armó por partes, cómo queda hoy ("20:LB+10:KG"). */
-  desglose: string | null
+  /** RN-69: el peso de trabajo se armó sumando kg y lb (se muestra como total en la unidad preferida). */
+  mixto: boolean
 }
 
 /** Peso de una serie: el mayor de sus lados (RN-51). */
@@ -89,15 +88,8 @@ export function sugerencia(p: PlanEjercicio, descarga = false): Sugerencia | nul
     tipo = 'mantener'
     meta = (r) => masUna(r)
   }
-  // RN-69: con pesos sumados, el disco de más va en la última parte; la descarga ya no se arma por partes
-  const partes = tipo === 'descarga' ? null : leerDesglose(referencia.desglose)
-  const ultima = partes?.[partes.length - 1]
-  const desglose = !partes || !ultima ? null
-    : escribirDesglose(tipo === 'subir'
-      ? [...partes.slice(0, -1), { ...ultima, valor: ultima.valor + PASO_PESO[ultima.unidad] }]
-      : partes)
   return {
-    tipo, pesoAnteriorKg: pesoTrabajo, unidad, pesoKg, desglose,
+    tipo, pesoAnteriorKg: pesoTrabajo, unidad, pesoKg, mixto: !!referencia.desglose,
     metas: series.map((s, i) => meta(s.reps, i)),
     metasIzq: unilateral ? series.map((s, i) => meta(s.izquierda?.reps ?? s.reps, i)) : null,
     deTrabajo,

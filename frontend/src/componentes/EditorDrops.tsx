@@ -1,6 +1,6 @@
 import type { DropDto } from '../api/tipos'
 import { leerNumero, pesoBajada, textoPeso, unidadDe } from '../dominio/formato'
-import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from './CampoPeso'
+import { CampoPeso, pesoEnKg, valorInicial, valorPreferido, type ValorPeso } from './CampoPeso'
 import { Stepper } from './Stepper'
 
 /** RN-47: máximo de bajadas por serie. */
@@ -28,7 +28,7 @@ function nuevoDrop(previo: ValorPeso, guia: DropDto | undefined): DropForm | nul
   if (previoKg === null || previoKg <= 0) return null
   const peso =
     guia && guia.peso < previoKg - 1e-6
-      ? valorInicial(guia.peso, unidadDe(guia))
+      ? valorPreferido(guia.peso, unidadDe(guia))
       : valorInicial(pesoBajada(previoKg, previo.unidad), previo.unidad)
   return { clave: siguienteClave++, peso, reps: '' }
 }
