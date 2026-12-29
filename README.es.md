@@ -107,16 +107,23 @@ Ajustes → Exportar descarga un JSON con todo (en el iPhone abre la hoja de com
 
 ### Respaldo automático semanal
 
-`.github/workflows/respaldo.yml` descarga el respaldo cada lunes a las 4:17 a. m. (hora de Bogotá) y lo guarda como `respaldos/AAAA-MM-DD.json` en la rama `respaldos` de este repositorio. Render solo despliega `main`, así que esa rama no dispara deploys. Usa unos 4 minutos de GitHub Actions al mes. Las fotos no van en el respaldo.
+`.github/workflows/respaldo.yml` descarga el respaldo cada lunes a las 4:17 a. m. (hora de Bogotá) y lo guarda como `respaldos/AAAA-MM-DD.json` en un repositorio **privado** aparte (por defecto `TU-USUARIO/sobrecarga-respaldos`). Así este repositorio puede ser público sin exponer tus datos de entrenamiento. Usa unos 4 minutos de GitHub Actions al mes. Las fotos no van en el respaldo.
 
-Para activarlo, en GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
+Para activarlo:
+
+1. Crea en GitHub un repositorio privado llamado `sobrecarga-respaldos` (puede estar vacío).
+2. Crea un token de grano fino en **Settings (de tu perfil) → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**: en *Repository access* elige *Only select repositories* → `sobrecarga-respaldos`, y en *Permissions → Contents* elige *Read and write*. Nada más.
+3. En este repositorio, **Settings → Secrets and variables → Actions → New repository secret**, crea:
 
 | Secreto | Valor |
 | --- | --- |
 | `APP_URL` | la URL de Render, p. ej. `https://TU-APP.onrender.com` |
 | `APP_API_KEY` | la misma `APP_API_KEY` de Render |
+| `RESPALDOS_TOKEN` | el token del paso 2 |
 
-Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → Run workflow**. Para restaurar uno: descárgalo de la rama `respaldos` y usa Ajustes → Importar.
+Si tu repositorio de respaldos tiene otro nombre, crea la variable `RESPALDOS_REPO` (pestaña *Variables*) con `usuario/nombre`. Cuando el token venza, el respaldo falla y GitHub te avisa por correo: genera uno nuevo y reemplaza el secreto.
+
+Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → Run workflow**. Para restaurar uno: descárgalo del repositorio de respaldos y usa Ajustes → Importar.
 
 ## Widget del iPhone
 
