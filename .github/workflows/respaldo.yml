@@ -1,9 +1,13 @@
-# Respaldo automático semanal (RN-38): descarga /api/respaldo y lo guarda en la rama "respaldos" de este
-# repositorio, un archivo por semana. Render solo despliega main, así que esta rama no dispara deploys.
+# Respaldo automático semanal (RN-38): descarga /api/respaldo y lo guarda en un repositorio PRIVADO aparte
+# (por defecto <tu-usuario>/sobrecarga-respaldos), un archivo por semana. Así este repositorio puede ser público
+# sin exponer los datos de entrenamiento.
 #
-# Necesita dos secretos (Settings → Secrets and variables → Actions → New repository secret):
-#   APP_URL      la URL de la app, p. ej. https://sobrecarga-3207.onrender.com (sin / al final)
-#   APP_API_KEY  la misma APP_API_KEY de Render
+# Necesita tres secretos (Settings → Secrets and variables → Actions → New repository secret):
+#   APP_URL          la URL de la app, p. ej. https://sobrecarga-3207.onrender.com (sin / al final)
+#   APP_API_KEY      la misma APP_API_KEY de Render
+#   RESPALDOS_TOKEN  token de GitHub de grano fino con permiso Contents: Read and write
+#                    SOLO sobre el repositorio de respaldos
+# Opcional: la variable RESPALDOS_REPO (pestaña Variables) si el repositorio de respaldos se llama distinto.
 #
 # También se puede correr a mano: pestaña Actions → "Respaldo semanal" → Run workflow.
 name: Respaldo semanal
@@ -14,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency: respaldo
 
@@ -41,22 +45,26 @@ jobs:
           echo "FECHA=$(TZ=America/Bogota date +%F)" >> "$GITHUB_ENV"
           echo "Sesiones: $(jq '.sesiones | length' respaldo.json) · series: $(jq '.series | length' respaldo.json)"
 
-      - name: Guardar en la rama respaldos
+      - name: Guardar en el repositorio privado de respaldos
         env:
-          TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.RESPALDOS_TOKEN }}
+          REPO: ${{ vars.RESPALDOS_REPO || format('{0}/sobrecarga-respaldos', github.repository_owner) }}
         run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Falta el secreto RESPALDOS_TOKEN (token con acceso de escritura a $REPO)"
+            exit 1
+          fi
           git init -q repo && cd repo
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
-          if git fetch -q --depth 1 origin respaldos 2>/dev/null; then
-            git checkout -q -b respaldos FETCH_HEAD
+          if git fetch -q --depth 1 origin main 2>/dev/null; then
+            git checkout -q -b main FETCH_HEAD
           else
-            git checkout -q --orphan respaldos
+            git checkout -q -b main
           fi
           mkdir -p respaldos
           cp ../respaldo.json "respaldos/${FECHA}.json"
           git add respaldos
           git -c user.name="Respaldo automático" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Respaldo ${FECHA}" || { echo "Sin cambios"; exit 0; }
-          git push -q origin respaldos
-          echo "Guardado respaldos/${FECHA}.json en la rama respaldos"
+          git push -q origin main
+          echo "Guardado respaldos/${FECHA}.json en ${REPO}"
