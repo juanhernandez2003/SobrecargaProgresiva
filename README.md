@@ -1,125 +1,174 @@
 # Sobrecarga Progresiva
 
-App personal para registrar pesos, repeticiones y descansos en el gym y ver, serie por serie, lo que hiciste la sesión anterior para superarlo.
+[![CI](https://github.com/juanhernandez2003/SobrecargaProgresiva/actions/workflows/ci.yml/badge.svg)](https://github.com/juanhernandez2003/SobrecargaProgresiva/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6db33f)
+![React 19](https://img.shields.io/badge/React-19-61dafb)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![PWA](https://img.shields.io/badge/PWA-offline--first-5a0fc8)
 
-- **Frontend:** React 19 + TypeScript + Vite, instalable en el iPhone como PWA (`frontend/`).
-- **Backend:** Java 21 + Spring Boot 3.5 + JPA (`backend/`). H2 en archivo para local, PostgreSQL en producción.
-- **Un solo despliegue:** Spring Boot sirve la API en `/api` y el front compilado en `/` (ver `Dockerfile`).
+**An offline-first workout tracker for progressive overload.** Log weight, reps and rest for every set, see exactly what you did last time *set by set*, and get told in real time whether you actually beat it.
 
-Las reglas de negocio (RN-01 a RN-71) están en `docs/reglas-de-negocio.md`. El código las cita por número.
+I built it because I train every day and every gym app I tried showed my history but never answered the one question that matters mid-workout: *"what do I need to do on this next set to make progress?"* I use it daily on my iPhone.
+
+> 🇪🇸 Documentación de instalación y despliegue en español: [README.es.md](README.es.md)
+
+<!--
+  Screenshots: add 3–4 iPhone screenshots to docs/screenshots/ (see docs/screenshots/README.md)
+  and uncomment this block.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="230" alt="Home: suggested routine day and training calendar">
+  <img src="docs/screenshots/set.png" width="230" alt="Logging a set against last session's numbers">
+  <img src="docs/screenshots/overload.png" width="230" alt="Overload check after the last set">
+  <img src="docs/screenshots/profile.png" width="230" alt="Profile: body weight chart and progress photos">
+</p>
+-->
+
+## What it does
+
+- **Set-by-set comparison.** While logging set *n*, you see set *n* of the previous session of the same routine day (weight, reps, rest) plus today's target.
+- **Progressive overload check.** After the last planned set, the app evaluates the exercise: overload happened if today's top weight *or* total volume beats last time. If not, it tells you how much volume is missing and the exact reps you need in one extra set.
+- **Double progression coaching.** Before each exercise it suggests today's weight and reps from your target rep range, flags exercises stalled for 3+ sessions and suggests a deload.
+- **Works with no signal.** Gyms have bad reception. Every change is saved on the phone first and synced to the server in order, with retries and exponential backoff. The app opens instantly even while the free-tier server is waking up.
+- **Real gym edge cases:** kg/lb mixed in one set (a 20 kg bar with 25 lb plates), dropsets, unilateral exercises, timed exercises (planks, cardio), swapping an exercise for today only, rest timers that survive a locked screen.
+- **Beyond the workout:** body weight log with chart and BMI, progress photos with side-by-side comparison, a 3/6/12-month training heatmap, configurable reminders and an iPhone Home Screen widget.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript (strict), Vite, hand-written CSS, PWA (service worker + web manifest) |
+| Backend | Java 21, Spring Boot 3.5, Spring Data JPA, Bean Validation |
+| Database | PostgreSQL (Neon) in production, H2 file database for local development |
+| Testing | JUnit 5 + MockMvc (55 tests), Vitest (43 tests) |
+| Delivery | Multi-stage Docker image, Render, GitHub Actions (CI + weekly automated backups) |
+
+No UI library and no state management library: the frontend has zero runtime dependencies besides React.
+
+## Architecture
+
+One container serves both the API (`/api/**`) and the compiled frontend (`/`), so there is no CORS and a single free-tier service hosts everything.
+
+```mermaid
+flowchart LR
+    subgraph Phone["iPhone (installed PWA)"]
+        UI["React UI<br/>screens + components"]
+        DOM["Domain rules (TS)<br/>overload, progression"]
+        Q["Sync queue<br/>(localStorage)"]
+        C["Local cache<br/>routine, last sessions"]
+        SW["Service worker<br/>app shell cache"]
+        UI --> DOM
+        UI --> Q
+        UI --> C
+    end
+
+    W["iPhone widget"]
+
+    subgraph Render["Render (Docker)"]
+        F["ApiKeyFilter"]
+        CTRL["REST controllers"]
+        SVC["Services<br/>write / read split"]
+        DJ["Domain rules (Java)<br/>same cases as TS"]
+        REPO["Spring Data JPA"]
+        F --> CTRL --> SVC --> REPO
+        SVC --> DJ
+    end
+
+    DB[("PostgreSQL<br/>Neon")]
+    GH["GitHub Actions<br/>weekly backup"]
+    CRON["cron-job.org<br/>keep-alive ping"]
+
+    Q -- "HTTPS + X-API-Key<br/>ordered, retried" --> F
+    W -- "GET /api/widget<br/>(read-only, public)" --> F
+    CRON -- "GET /api/salud" --> F
+    GH -- "GET /api/respaldo" --> F
+    REPO --> DB
+```
+
+### How an offline set reaches the server
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant App as React app
+    participant Q as Sync queue (phone)
+    participant API as Spring Boot API
+    participant DB as PostgreSQL
+
+    U->>App: Finish set (no signal)
+    App->>Q: enqueue PUT /api/... (persisted)
+    App-->>U: Rest timer starts immediately
+    Q-xAPI: network error
+    Note over Q: retry with exponential backoff,<br/>on reconnect and when the app regains focus
+    Q->>API: PUT /api/... (same order)
+    API->>DB: upsert by client-generated UUID
+    API-->>Q: 200 OK
+    Q->>Q: dequeue
+```
+
+### Project layout
 
 ```
-backend/
-  dominio/       Lógica pura: regla de sobrecarga, ciclo de la rutina, normalizaciones (con tests JUnit)
-  modelo/        Entidades JPA: Ejercicio, DiaRutina, EjercicioDia, Sesion, Serie, Sustitucion…
-  repositorio/   Spring Data
-  servicio/      RutinaServicio, SesionServicio (escritura), ConsultaServicio (lectura), RespaldoServicio
-  api/           DTOs (contrato JSON)
-  web/           Controladores, filtro de API key, manejo de errores
+backend/src/main/java/.../sobrecarga/
+  dominio/       Pure business logic: overload rule, routine cycle, unit handling (no Spring)
+  modelo/        JPA entities
+  repositorio/   Spring Data repositories
+  servicio/      Write services, read service (ConsultaServicio), backup service
+  api/           DTOs: the JSON contract
+  web/           Controllers, API key filter, cache headers, error handling
 frontend/src/
-  dominio/       Copia en TS de la regla de sobrecarga (tests con Vitest) y formatos
-  estado/        Sesión en curso local, cola de sincronización, caché
-  pantallas/     Inicio, Sesion (listado), Ejercicio, Rutina, Ajustes
-  componentes/   Calendario, Stepper, Hoja, Comparacion…
+  dominio/       TypeScript port of the overload and progression rules (+ Vitest tests)
+  estado/        Offline store, sync queue, in-progress session, preferences
+  pantallas/     Screens: Home, Session, Exercise, Routine, Profile, Settings
+  componentes/   Calendar, Stepper, bottom sheets, charts, photo comparison…
+docs/
+  reglas-de-negocio.md   71 numbered business rules (RN-01 … RN-71)
 ```
 
-## Correr en local
+## Engineering decisions
 
-Necesitas Java 21, Maven y Node 20 o superior.
+- **Specification first.** Behavior is written down as 71 numbered business rules in [`docs/reglas-de-negocio.md`](docs/reglas-de-negocio.md) before it is coded. Code and tests cite rules by number (`// RN-29`), so every behavior is traceable to a requirement and every change starts by editing the rule.
+- **Offline-first instead of "loading…".** The free Render tier sleeps after 15 minutes and takes about a minute to wake up. Rather than paying for an always-on server, the client owns the session: it writes locally, renders from cache and syncs through an ordered queue. Client-generated UUIDs make retries idempotent.
+- **The same rule in two languages, tested with the same cases.** The overload rule runs on the phone (instant feedback with no signal) and on the server (source of truth). Both implementations share test cases so they cannot drift apart.
+- **Weights stored in kg at full precision, plus the unit they were entered in.** Comparisons are always done in kg, so switching units between sessions never changes the result, and converting 95 lb → kg → lb returns exactly 95.
+- **Pure domain layer.** `dominio/` has no Spring or JPA imports, which keeps the core rules unit-testable in milliseconds.
+- **Free-tier engineering.** Database connection pool with no idle connections so Neon can suspend; a keep-alive endpoint that never touches the database; a storage gauge that warns at 95% of the 1 GB free quota; JVM tuned for 512 MB of RAM.
+- **Security proportional to the threat.** Single-user app, so an API key header instead of a full auth system. The only unauthenticated data endpoint is the widget's, which returns routine day names and training dates, nothing else.
 
-**Terminal 1, backend** (API en http://localhost:8080, datos en `backend/data/`):
+## Running locally
+
+Requires Java 21, Maven and Node 20+.
 
 ```bash
-cd backend
-mvn spring-boot:run
+# Terminal 1: API on http://localhost:8080 (H2 database in backend/data/)
+cd backend && mvn spring-boot:run
+
+# Terminal 2: frontend on http://localhost:5173 (proxies /api to the backend)
+cd frontend && npm install && npm run dev
 ```
 
-**Terminal 2, frontend** (http://localhost:5173, redirige `/api` al backend):
+Locally the API key is optional: if `APP_API_KEY` is empty the API is open.
+
+Everything as in production (PostgreSQL + the single Docker image):
 
 ```bash
-cd frontend
-npm install
-npm run dev
+docker compose up --build   # http://localhost:8080, API key: cambia-esta-clave
 ```
-
-En local no hace falta API key: si `APP_API_KEY` está vacía, la API queda abierta. Para probarla con clave: `APP_API_KEY=mi-clave mvn spring-boot:run` (en PowerShell: `$env:APP_API_KEY="mi-clave"; mvn spring-boot:run`).
-
-### Probar en el iPhone desde tu red
-
-Con las dos terminales corriendo, `npm run dev` muestra una dirección `Network: http://192.168.x.x:5173`. Ábrela en Safari desde el iPhone conectado al mismo Wi-Fi. Por HTTP el service worker no se activa, pero todo lo demás funciona igual.
 
 ### Tests
 
 ```bash
-cd backend && mvn test      # dominio + flujo completo de la API con MockMvc
-cd frontend && npm test     # regla de sobrecarga en TypeScript (mismos casos que en Java)
+cd backend && mvn test     # domain rules + full API flows with MockMvc
+cd frontend && npm test    # overload and progression rules in TypeScript
 ```
 
-### Todo junto, como en producción
+CI runs both suites, the production frontend build and the Docker image build on every push and pull request to `main`.
 
-```bash
-docker compose up --build   # PostgreSQL + app en http://localhost:8080 (API key: cambia-esta-clave)
-```
+## Deployment
 
-## Desplegar gratis (Render + Neon)
+Render builds the `Dockerfile` (Node stage → Maven stage → JRE-only runtime image) from `main`; the database is a free Neon PostgreSQL instance. Step-by-step instructions, including the keep-alive ping and the weekly backup workflow, are in [README.es.md](README.es.md#desplegar-gratis-render--neon).
 
-Render aloja la app (Docker) y Neon la base de datos PostgreSQL. Se usa Neon porque la base gratuita de Render se borra a los 30 días; la de Neon no borra datos.
+## Author
 
-1. **Sube el proyecto a GitHub** (repositorio privado si prefieres).
-2. **Crea la base en Neon** (neon.com → New project). Copia la cadena de conexión; se ve así:
-   `postgresql://USUARIO:CLAVE@ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require`
-3. **Crea el servicio en Render** (render.com → New → Web Service → tu repo). Elige *Docker* como runtime y el plan *Free*.
-4. **Variables de entorno** en Render, armadas a partir de la cadena de Neon:
-
-   | Variable | Valor |
-   | --- | --- |
-   | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require` |
-   | `SPRING_DATASOURCE_USERNAME` | `USUARIO` |
-   | `SPRING_DATASOURCE_PASSWORD` | `CLAVE` |
-   | `APP_API_KEY` | una clave larga inventada por ti |
-
-5. Espera el primer deploy y abre la URL `https://tu-app.onrender.com`. La app te pedirá la API key una sola vez.
-
-Render duerme el servicio tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar. La app abre igual al instante con los datos guardados en el teléfono, y las series que registres mientras despierta se envían solas después.
-
-### Que no se duerma (opcional, gratis)
-
-Para no esperar ese minuto, un servicio externo puede visitar `/api/salud` cada 10 minutos. Ese endpoint no toca la base de datos, y el pool de conexiones no guarda conexiones ociosas (`application.properties`), así que Neon sigue durmiendo cuando no la usas: su plan gratis da unas 400 horas al mes y Render, 750.
-
-1. Crea una cuenta en [cron-job.org](https://cron-job.org) (gratis).
-2. **Create cronjob** → URL: `https://TU-APP.onrender.com/api/salud`.
-3. Horario: *Every 10 minutes*; en las opciones avanzadas, zona horaria *America/Bogota* y horas de 5 a 23 (de noche no hace falta).
-4. Guarda. En el historial del cronjob deberías ver respuestas `200`.
-
-No uses GitHub Actions para esto: en un repositorio privado cada ejecución cuenta al menos un minuto y cada 10 minutos se pasa de los 2,000 minutos gratis del mes.
-
-## Instalar en el iPhone
-
-1. Abre la URL de Render en **Safari**.
-2. Toca Compartir → **Agregar a pantalla de inicio**.
-3. Ábrela desde el ícono: se ve a pantalla completa, sin barra de Safari.
-
-## Respaldo
-
-Ajustes → Exportar descarga un JSON con todo (en el iPhone abre la hoja de compartir para guardarlo en Archivos). Importar reemplaza todo el contenido del servidor por el del archivo.
-
-### Respaldo automático semanal
-
-`.github/workflows/respaldo.yml` descarga el respaldo cada lunes a las 4:17 a. m. (hora de Bogotá) y lo guarda como `respaldos/AAAA-MM-DD.json` en la rama `respaldos` de este repositorio. Render solo despliega `main`, así que esa rama no dispara deploys. Usa unos 4 minutos de GitHub Actions al mes. Las fotos no van en el respaldo.
-
-Para activarlo, en GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crea:
-
-| Secreto | Valor |
-| --- | --- |
-| `APP_URL` | la URL de Render, p. ej. `https://TU-APP.onrender.com` |
-| `APP_API_KEY` | la misma `APP_API_KEY` de Render |
-
-Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → Run workflow**. Para restaurar uno: descárgalo de la rama `respaldos` y usa Ajustes → Importar.
-
-## Widget del iPhone
-
-`GET /api/widget` es la única ruta con datos que no pide API key (RN-65). Devuelve solo los nombres de los días del ciclo, cuál toca y las fechas de los entrenos de las últimas 5 semanas:
-
-```json
-{ "ciclo": ["Push", "Pull", "Legs"], "sugerido": 3, "entrenos": [{ "fecha": "2026-12-14", "nombre": "Push", "posicion": 1 }] }
-```
+**Juan Esteban Hernández Moreno**, Systems Engineering student at Escuela Colombiana de Ingeniería Julio Garavito (Bogotá, Colombia). GitHub: [@juanhernandez2003](https://github.com/juanhernandez2003)
