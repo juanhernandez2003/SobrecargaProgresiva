@@ -20,3 +20,19 @@ services:
       # La clave que la app te pedirá una vez en el iPhone. Invéntala tú.
       - key: APP_API_KEY
         sync: false
+      # Opcional: URL del servicio demo de abajo; muestra "Probar la demo" en la pantalla de la clave
+      - key: APP_DEMO_URL
+        sync: false
+
+  # Demo pública: misma imagen, datos de ejemplo en memoria, sin clave y sin base de datos real
+  - type: web
+    name: sobrecarga-demo
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/salud
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo

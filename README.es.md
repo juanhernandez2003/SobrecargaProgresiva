@@ -8,7 +8,7 @@ App personal para registrar pesos, repeticiones y descansos en el gym y ver, ser
 - **Backend:** Java 21 + Spring Boot 3.5 + JPA (`backend/`). H2 en archivo para local, PostgreSQL en producción.
 - **Un solo despliegue:** Spring Boot sirve la API en `/api` y el front compilado en `/` (ver `Dockerfile`).
 
-Las reglas de negocio (RN-01 a RN-71) están en `docs/reglas-de-negocio.md`. El código las cita por número.
+Las reglas de negocio (RN-01 a RN-72) están en `docs/reglas-de-negocio.md`. El código las cita por número.
 
 ```
 backend/
@@ -83,6 +83,16 @@ Render aloja la app (Docker) y Neon la base de datos PostgreSQL. Se usa Neon por
 5. Espera el primer deploy y abre la URL `https://tu-app.onrender.com`. La app te pedirá la API key una sola vez.
 
 Render duerme el servicio tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar. La app abre igual al instante con los datos guardados en el teléfono, y las series que registres mientras despierta se envían solas después.
+
+### Demo pública (opcional, gratis)
+
+Para que alguien pruebe la app sin tu API key, crea un segundo servicio que corra la misma imagen en modo demo: datos de ejemplo inventados en una base H2 en memoria, sin clave y sin ninguna conexión a Neon.
+
+1. render.com → New → Web Service → el mismo repo. Runtime *Docker*, plan *Free*, nombre por ejemplo `sobrecarga-demo`.
+2. Una sola variable de entorno: `SPRING_PROFILES_ACTIVE` = `demo`. **No** pongas `SPRING_DATASOURCE_URL` ni las otras de Neon: si la demo ve una base que no sea H2 en memoria, se niega a arrancar.
+3. En el servicio principal, agrega `APP_DEMO_URL` = la URL del servicio demo (p. ej. `https://sobrecarga-demo.onrender.com`). La pantalla de la API key mostrará el botón **Probar la demo**.
+
+Lo que alguien registre en la demo se borra cuando el servicio se duerme (15 minutos sin visitas) y al despertar vuelven los datos de ejemplo, con fechas recientes. No le pongas el ping de cron-job.org: así solo gasta horas gratis de Render cuando alguien la usa.
 
 ### Que no se duerma (opcional, gratis)
 

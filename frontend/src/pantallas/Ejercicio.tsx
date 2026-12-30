@@ -55,16 +55,18 @@ type Lado = 'izq' | 'der'
  */
 function pesoSugerido(
   p: PlanEjercicio, hoy: SerieDto[], n: number, lado: Lado = 'der', sug: Sugerencia | null = null,
-): { pesoKg: number; unidad: Unidad } {
+): { pesoKg: number; unidad: Unidad; sumado: boolean } {
   const anterior = p.anterior?.series ?? []
   const fuente = anterior[n - 1] ?? hoy[hoy.length - 1] ?? anterior[anterior.length - 1]
   const valor: LadoDto | undefined = lado === 'izq' && fuente?.izquierda ? fuente.izquierda : fuente
-  if (!valor) return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG' }
+  if (!valor) return { pesoKg: p.pesoBase, unidad: p.unidad ?? 'KG', sumado: false }
+  // RN-69: un peso sumado (kg + lb) llega como su total, sin decimales de conversión
+  const sumado = valor === fuente && !!fuente?.desglose
   // `unidad` es la de registro: en ella va el disco de más; el campo se muestra en la preferida (RN-71)
   const unidad = unidadDe(valor)
   // RN-66: la serie n de la vez pasada, con un disco más (o 10 % menos en descarga, RN-67) si toca
   const cambiado = fuente === anterior[n - 1] ? pesoSegunSugerencia(sug, n, valor.peso, unidad) : null
-  return { pesoKg: cambiado ?? valor.peso, unidad }
+  return { pesoKg: cambiado ?? valor.peso, unidad, sumado }
 }
 
 /** RN-17 y RN-45: reps (o tiempo) de una serie o de un lado, con la serie anterior como guía. */
@@ -402,14 +404,14 @@ function FormSerie({
   // RN-71: el peso arranca en la unidad preferida (un peso sumado la vez pasada llega como su total)
   const [partes, setPartes] = useState<ValorPeso[]>(() => {
     const s = pesoSugerido(p, hoy, n, 'der', sug)
-    return [valorPreferido(s.pesoKg, s.unidad)]
+    return [valorPreferido(s.pesoKg, s.unidad, s.sumado)]
   })
   const peso = partes[0]
   const setPeso = (v: ValorPeso) => setPartes([v])
   const [reps, setReps] = useState('')
   const [pesoIzq, setPesoIzq] = useState<ValorPeso>(() => {
     const s = pesoSugerido(p, hoy, n, 'izq', sug)
-    return valorPreferido(s.pesoKg, s.unidad)
+    return valorPreferido(s.pesoKg, s.unidad, s.sumado)
   })
   const [repsIzq, setRepsIzq] = useState('')
   const [derechaTocada, setDerechaTocada] = useState(false)

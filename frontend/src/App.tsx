@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EVENTO_NO_AUTORIZADO, guardarClave, obtenerClave } from './api/cliente'
+import { useConfig } from './api/config'
 import { avisar, Avisos } from './componentes/Aviso'
 import { duracionEntreno } from './dominio/formato'
 import { procesar } from './estado/cola'
@@ -26,6 +27,7 @@ export default function App() {
   const [pantalla, setPantalla] = useState<Pantalla>(pantallaInicial)
   const [resaltar, setResaltar] = useState<string | null>(null)
   const [pidiendoClave, setPidiendoClave] = useState(false)
+  const config = useConfig()
   // RN-70: mientras haya una sesión en curso, la pantalla no se apaga (en cualquier pantalla de la app)
   useMantenerPantalla(useSesion() !== null)
 
@@ -50,7 +52,7 @@ export default function App() {
   }
 
   if (pidiendoClave) {
-    return <PedirClave onListo={() => {
+    return <PedirClave demoUrl={config.demoUrl} onListo={() => {
       setPidiendoClave(false)
       void procesar()
     }} />
@@ -58,6 +60,9 @@ export default function App() {
 
   return (
     <>
+      {config.demo && (
+        <p className="banda-demo" role="status">Demo con datos de ejemplo · lo que registres se borra solo</p>
+      )}
       {pantalla === 'inicio' && (
         <Inicio resaltar={resaltar} onEntrenar={() => setPantalla('sesion')} onIr={setPantalla} />
       )}
@@ -71,7 +76,7 @@ export default function App() {
   )
 }
 
-function PedirClave({ onListo }: { onListo: () => void }) {
+function PedirClave({ onListo, demoUrl }: { onListo: () => void; demoUrl: string | null }) {
   const [clave, setClave] = useState(obtenerClave)
   return (
     <main className="pantalla">
@@ -91,6 +96,12 @@ function PedirClave({ onListo }: { onListo: () => void }) {
             Entrar
           </button>
         </form>
+        {demoUrl && (
+          <div className="clave-demo">
+            <p className="tenue">¿Solo quieres verla? Prueba la demo con datos de ejemplo, sin clave.</p>
+            <a className="boton grande secundario" href={demoUrl}>Probar la demo</a>
+          </div>
+        )}
       </section>
     </main>
   )
