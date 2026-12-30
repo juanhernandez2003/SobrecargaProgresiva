@@ -13,17 +13,12 @@ I built it because I train every day and every gym app I tried showed my history
 
 > 🇪🇸 Documentación de instalación y despliegue en español: [README.es.md](README.es.md)
 
-<!--
-  Screenshots: add 3–4 iPhone screenshots to docs/screenshots/ (see docs/screenshots/README.md)
-  and uncomment this block.
-
 <p align="center">
   <img src="docs/screenshots/home.png" width="230" alt="Home: suggested routine day and training calendar">
   <img src="docs/screenshots/set.png" width="230" alt="Logging a set against last session's numbers">
   <img src="docs/screenshots/overload.png" width="230" alt="Overload check after the last set">
-  <img src="docs/screenshots/profile.png" width="230" alt="Profile: body weight chart and progress photos">
+  <img src="docs/screenshots/profile.png" width="230" alt="Profile: body weight, BMI and weight trend">
 </p>
--->
 
 ## What it does
 
