@@ -9,4 +9,4 @@ Capturas que usa el README principal. Tómalas en el iPhone con la app instalada
 | `overload.png` | El pop-up de sobrecarga al terminar la última serie |
 | `profile.png` | Perfil: gráfica de peso corporal (sin fotos personales si prefieres) |
 
-Luego quita el comentario `<!-- -->` del bloque de capturas en `README.md`.
+El README principal ya las muestra.
