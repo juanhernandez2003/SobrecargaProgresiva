@@ -1,5 +1,5 @@
 import type { Unidad } from '../api/tipos'
-import { aKg, etiquetaUnidad, leerNumero, numPeso, otraUnidad } from '../dominio/formato'
+import { aKg, desdeKg, etiquetaUnidad, leerNumero, num, numPeso, otraUnidad } from '../dominio/formato'
 import { unidadPreferida } from '../dominio/preferencia'
 import { Stepper } from './Stepper'
 
@@ -26,9 +26,20 @@ export function valorInicial(pesoKg: number, unidad: Unidad): ValorPeso {
  * haría el deslizador: el kg exacto se conserva, así que sin tocarlo el peso es el mismo y volver a la unidad
  * original lo muestra tal cual.
  */
-export function valorPreferido(pesoKg: number, registrada: Unidad = unidadPreferida()): ValorPeso {
+export function valorPreferido(pesoKg: number, registrada: Unidad = unidadPreferida(), sumado = false): ValorPeso {
   const u = unidadPreferida()
+  if (sumado) return valorTotalSumado(pesoKg, u)
   return { texto: numPeso(pesoKg, u, u === registrada), unidad: u, kgExacto: pesoKg, origen: registrada }
+}
+
+/**
+ * RN-69 y RN-71: un peso sumado la vez pasada (p. ej. 66 lb + 5 kg = 77.023 lb) no es exacto en ninguna unidad.
+ * Se precarga como su total con un decimal (77 lb), igual que se muestra en la meta, y ese número redondeado es
+ * el que se guarda si no se toca: así no aparece "77.02" ni se arrastra el decimal a las sesiones siguientes.
+ */
+function valorTotalSumado(pesoKg: number, u: Unidad): ValorPeso {
+  const redondeado = Math.round(desdeKg(pesoKg, u) * 10) / 10
+  return { texto: num(redondeado), unidad: u, kgExacto: aKg(redondeado, u), origen: u }
 }
 
 /** Campo vacío en la unidad preferida (RN-71). */

@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Protección mínima sin login: toda ruta /api/** (salvo /api/salud y el GET de /api/widget, RN-65) exige el
- * header X-API-Key con el valor de APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige nada.
+ * Protección mínima sin login: toda ruta /api/** (salvo /api/salud, /api/config y el GET de /api/widget, RN-65)
+ * exige el header X-API-Key con el valor de APP_API_KEY. Si APP_API_KEY está vacía (desarrollo local), no se exige
+ * nada. En el modo demo (datos inventados en memoria) tampoco se exige.
  */
 @Component
 public class ApiKeyFilter extends OncePerRequestFilter {
@@ -26,9 +27,9 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     private final byte[] clave;
 
-    public ApiKeyFilter(@Value("${app.api-key:}") String apiKey) {
-        this.clave = apiKey == null ? new byte[0] : apiKey.trim().getBytes(StandardCharsets.UTF_8);
-        if (clave.length == 0) {
+    public ApiKeyFilter(@Value("${app.api-key:}") String apiKey, @Value("${app.demo:false}") boolean demo) {
+        this.clave = apiKey == null || demo ? new byte[0] : apiKey.trim().getBytes(StandardCharsets.UTF_8);
+        if (clave.length == 0 && !demo) {
             LOG.warn("APP_API_KEY no está configurada: la API queda abierta. Configúrala antes de desplegar.");
         }
     }
@@ -39,6 +40,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         return clave.length == 0
                 || !ruta.startsWith("/api/")
                 || ruta.equals("/api/salud")
+                || (ruta.equals("/api/config") && "GET".equalsIgnoreCase(request.getMethod()))
                 || (ruta.equals("/api/widget") && "GET".equalsIgnoreCase(request.getMethod()))
                 || "OPTIONS".equalsIgnoreCase(request.getMethod());
     }

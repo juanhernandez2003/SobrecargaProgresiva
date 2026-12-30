@@ -13,6 +13,12 @@ I built it because I train every day and every gym app I tried showed my history
 
 > 🇪🇸 Documentación de instalación y despliegue en español: [README.es.md](README.es.md)
 
+## Try the demo
+
+Open **[sobrecarga-3207.onrender.com](https://sobrecarga-3207.onrender.com)** and tap **Probar la demo** on the API key screen. No key, no sign-up: it opens a separate demo instance with eight weeks of invented Push/Pull/Legs training, so you can browse past sessions, start today's workout, log sets and see the overload check. The interface is in Spanish.
+
+The demo runs the same Docker image with the `demo` Spring profile and an in-memory H2 database seeded at startup. It has no connection to the real database, refuses to start if one is configured, and anything you log is wiped when the free instance goes to sleep. The first load can take about a minute while it wakes up.
+
 <p align="center">
   <img src="docs/screenshots/home.png" width="230" alt="Home: suggested routine day and training calendar">
   <img src="docs/screenshots/set.png" width="230" alt="Logging a set against last session's numbers">
@@ -36,7 +42,7 @@ I built it because I train every day and every gym app I tried showed my history
 | Frontend | React 19, TypeScript (strict), Vite, hand-written CSS, PWA (service worker + web manifest) |
 | Backend | Java 21, Spring Boot 3.5, Spring Data JPA, Bean Validation |
 | Database | PostgreSQL (Neon) in production, H2 file database for local development |
-| Testing | JUnit 5 + MockMvc (55 tests), Vitest (43 tests) |
+| Testing | JUnit 5 + MockMvc (65 tests), Vitest (47 tests) |
 | Delivery | Multi-stage Docker image, Render, GitHub Actions (CI + weekly automated backups) |
 
 No UI library and no state management library: the frontend has zero runtime dependencies besides React.
@@ -107,6 +113,7 @@ sequenceDiagram
 ```
 backend/src/main/java/.../sobrecarga/
   dominio/       Pure business logic: overload rule, routine cycle, unit handling (no Spring)
+  demo/          Demo mode: sample-data generator and the in-memory-only guard
   modelo/        JPA entities
   repositorio/   Spring Data repositories
   servicio/      Write services, read service (ConsultaServicio), backup service
@@ -118,17 +125,18 @@ frontend/src/
   pantallas/     Screens: Home, Session, Exercise, Routine, Profile, Settings
   componentes/   Calendar, Stepper, bottom sheets, charts, photo comparison…
 docs/
-  reglas-de-negocio.md   71 numbered business rules (RN-01 … RN-71)
+  reglas-de-negocio.md   72 numbered business rules (RN-01 … RN-72)
 ```
 
 ## Engineering decisions
 
-- **Specification first.** Behavior is written down as 71 numbered business rules in [`docs/reglas-de-negocio.md`](docs/reglas-de-negocio.md) before it is coded. Code and tests cite rules by number (`// RN-29`), so every behavior is traceable to a requirement and every change starts by editing the rule.
+- **Specification first.** Behavior is written down as 72 numbered business rules in [`docs/reglas-de-negocio.md`](docs/reglas-de-negocio.md) before it is coded. Code and tests cite rules by number (`// RN-29`), so every behavior is traceable to a requirement and every change starts by editing the rule.
 - **Offline-first instead of "loading…".** The free Render tier sleeps after 15 minutes and takes about a minute to wake up. Rather than paying for an always-on server, the client owns the session: it writes locally, renders from cache and syncs through an ordered queue. Client-generated UUIDs make retries idempotent.
 - **The same rule in two languages, tested with the same cases.** The overload rule runs on the phone (instant feedback with no signal) and on the server (source of truth). Both implementations share test cases so they cannot drift apart.
 - **Weights stored in kg at full precision, plus the unit they were entered in.** Comparisons are always done in kg, so switching units between sessions never changes the result, and converting 95 lb → kg → lb returns exactly 95.
 - **Pure domain layer.** `dominio/` has no Spring or JPA imports, which keeps the core rules unit-testable in milliseconds.
 - **Free-tier engineering.** Database connection pool with no idle connections so Neon can suspend; a keep-alive endpoint that never touches the database; a storage gauge that warns at 95% of the 1 GB free quota; JVM tuned for 512 MB of RAM.
+- **A public demo that cannot touch real data.** Recruiters should not need my API key, and the demo must not be able to write to my training log. Instead of a "guest" flag inside the production server, the demo is a second instance of the same image with its own in-memory database: isolation comes from the deployment, not from code paths that could have bugs. The sample data is generated relative to today with a fixed seed, so it always looks recent and is the same on every restart.
 - **Security proportional to the threat.** Single-user app, so an API key header instead of a full auth system. The only unauthenticated data endpoint is the widget's, which returns routine day names and training dates, nothing else.
 
 ## Running locally
@@ -144,6 +152,12 @@ cd frontend && npm install && npm run dev
 ```
 
 Locally the API key is optional: if `APP_API_KEY` is empty the API is open.
+
+To run the demo mode locally (sample data in memory, nothing written to disk):
+
+```bash
+cd backend && SPRING_PROFILES_ACTIVE=demo mvn spring-boot:run
+```
 
 Everything as in production (PostgreSQL + the single Docker image):
 
@@ -162,7 +176,7 @@ CI runs both suites, the production frontend build and the Docker image build on
 
 ## Deployment
 
-Render builds the `Dockerfile` (Node stage → Maven stage → JRE-only runtime image) from `main`; the database is a free Neon PostgreSQL instance. Step-by-step instructions, including the keep-alive ping and the weekly backup workflow, are in [README.es.md](README.es.md#desplegar-gratis-render--neon).
+Render builds the `Dockerfile` (Node stage → Maven stage → JRE-only runtime image) from `main`; the database is a free Neon PostgreSQL instance. The demo is a second free Render service built from the same repository with `SPRING_PROFILES_ACTIVE=demo` and no database variables; the main service points its "Probar la demo" button at it through `APP_DEMO_URL`. Step-by-step instructions, including the keep-alive ping and the weekly backup workflow, are in [README.es.md](README.es.md#desplegar-gratis-render--neon).
 
 ## Author
 
