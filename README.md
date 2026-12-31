@@ -174,7 +174,15 @@ cd backend && mvn test     # domain rules + full API flows with MockMvc
 cd frontend && npm test    # overload and progression rules in TypeScript
 ```
 
-CI runs both suites, the production frontend build and the Docker image build on every push and pull request to `main`.
+End-to-end tests drive a real browser (Chromium at iPhone size) through the demo: start the suggested day, log a set, finish the session and find it on today's date in the calendar. Playwright starts the backend with the `demo` profile and the built frontend by itself:
+
+```bash
+cd frontend
+npx playwright install chromium   # once
+npm run e2e                       # builds the frontend, starts both servers and runs e2e/
+```
+
+CI runs all three suites, the production frontend build and the Docker image build on every push and pull request to `main`.
 
 ## Deployment
 

@@ -57,6 +57,14 @@ cd backend && mvn test      # dominio + flujo completo de la API con MockMvc
 cd frontend && npm test     # regla de sobrecarga en TypeScript (mismos casos que en Java)
 ```
 
+Las pruebas de punta a punta usan un navegador de verdad (Chromium con tamaño de iPhone) sobre la demo: empiezan el día sugerido, registran una serie, terminan la sesión y la buscan en el calendario de hoy. Playwright levanta solo el backend con el perfil `demo` y el front compilado:
+
+```bash
+cd frontend
+npx playwright install chromium   # una sola vez
+npm run e2e                       # compila el front, levanta los dos servidores y corre e2e/
+```
+
 ### Todo junto, como en producción
 
 ```bash
