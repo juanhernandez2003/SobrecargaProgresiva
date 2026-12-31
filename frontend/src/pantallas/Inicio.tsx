@@ -277,7 +277,7 @@ export function Inicio({
             >
               <span className="punto" style={{ background: colorDia(d.nombre) }} />
               Día {d.posicion}: {d.nombre}
-              {d.id === sugeridoId && <span className="tenue"> · sugerido</span>}
+              {d.id === sugeridoId && <span className="tenue pequeno"><span className="sr-only">, </span>Sugerido</span>}
             </button>
           ))}
         </div>
