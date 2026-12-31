@@ -6,6 +6,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![PWA](https://img.shields.io/badge/PWA-offline--first-5a0fc8)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 **An offline-first workout tracker for progressive overload.** Log weight, reps and rest for every set, see exactly what you did last time *set by set*, and get told in real time whether you actually beat it.
 
@@ -25,6 +26,7 @@ The demo runs the same Docker image with the `demo` Spring profile and an in-mem
   <img src="docs/screenshots/overload.png" width="230" alt="Overload check after the last set">
   <img src="docs/screenshots/profile.png" width="230" alt="Profile: body weight, BMI and weight trend">
 </p>
+<p align="center"><sub>Screenshots taken from the public demo (sample data).</sub></p>
 
 ## What it does
 
@@ -181,3 +183,7 @@ Render builds the `Dockerfile` (Node stage → Maven stage → JRE-only runtime 
 ## Author
 
 **Juan Esteban Hernández Moreno**, Systems Engineering student at Escuela Colombiana de Ingeniería Julio Garavito (Bogotá, Colombia). GitHub: [@juanhernandez2003](https://github.com/juanhernandez2003)
+
+## License
+
+[MIT](LICENSE)

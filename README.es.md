@@ -142,3 +142,7 @@ Para probarlo sin esperar al lunes: pestaña **Actions → Respaldo semanal → 
 ```json
 { "ciclo": ["Push", "Pull", "Legs"], "sugerido": 3, "entrenos": [{ "fecha": "2026-12-14", "nombre": "Push", "posicion": 1 }] }
 ```
+
+## Licencia
+
+[MIT](LICENSE)
