@@ -5,6 +5,7 @@ import { avisar } from '../componentes/Aviso'
 import { CompararFotos } from '../componentes/CompararFotos'
 import { FotoImg } from '../componentes/FotoImg'
 import { GraficaPeso } from '../componentes/GraficaPeso'
+import { Fondo } from '../componentes/Fondo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { BarraAlmacenamiento, LiberarEspacio } from '../componentes/LiberarEspacio'
@@ -83,6 +84,7 @@ export function Perfil({ onVolver }: { onVolver: () => void }) {
 
   return (
     <main className="pantalla perfil">
+      <Fondo foto="luces" />
       <header className="barra">
         <button type="button" className="boton-icono" onClick={onVolver} aria-label="Volver al inicio">
           <Icono nombre="atras" />

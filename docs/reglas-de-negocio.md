@@ -14,7 +14,7 @@
 ## B. Inicio y calendario
 
 - **RN-07** El día sugerido es el siguiente en el ciclo al día de la última sesión terminada. Si nunca has entrenado, es el Día 1. Si el día de la última sesión fue archivado, se toma el siguiente por posición.
-- **RN-08** Puedes cambiar el día sugerido antes de empezar. Tocar "Empezar" confirma el día.
+- **RN-08** Puedes cambiar el día sugerido antes de empezar. Tocar "Iniciar" confirma el día.
 - **RN-09** Solo hay una sesión en curso a la vez. Si al abrir la app hay una sin terminar, el botón dice "Continuar sesión".
 - **RN-10** El calendario mensual muestra el nombre del día de rutina en cada fecha con sesión terminada y "Descanso" en cada fecha pasada sin sesión, contando desde la primera sesión. Antes de esa fecha y en el futuro no muestra nada.
 - **RN-11** Tocar una fecha entrenada abre el resumen de esa sesión con la comparación de cada ejercicio.
@@ -24,7 +24,7 @@
 - **RN-12** La sesión anterior de un ejercicio es la última sesión terminada **del mismo día de rutina** en la que se hizo ese ejercicio. Si se saltó la última vez, se busca más atrás. Las fechas se muestran como día/mes (3/10).
 - **RN-13** En el listado, cada ejercicio muestra su sesión anterior así: "26/11 · 3 series · 12–15 reps · 40 kg". Las reps van como rango mínimo–máximo; si el peso varió entre series, también va como rango. Sin historial se muestra "–".
 - **RN-14** Las series planeadas de hoy son las de la sesión anterior, incluidas sus adicionales. Sin sesión anterior, son las series objetivo del día.
-- **RN-15** En la serie n se muestra la serie n de la sesión anterior: peso, reps y descanso, y encima la meta de hoy para esa serie (RN-66). Si no existe (serie de más), se muestra "Sin datos para esta serie" y, en pequeño, la última serie de la sesión anterior.
+- **RN-15** En la serie n manda la meta de hoy para esa serie (RN-66), en grande y con el color del día de rutina, y debajo, más pequeño, la serie n de la sesión anterior: peso, reps y descanso. Sin meta, se muestra en grande la serie anterior; la primera vez, el rango objetivo. Si no existe (serie de más), se muestra "Sin datos para esta serie" y, en pequeño, la última serie de la sesión anterior.
 
 ## D. Registro de series
 
@@ -67,7 +67,7 @@
 ## I. Unidades (kg y lb)
 
 - **RN-39** Cada peso se registra en kg o en lb con un deslizador **kg | lb** junto al campo. Internamente se guarda en kg con precisión completa, junto con la unidad en que se registró (1 lb = 0.45359237 kg exactos), así nunca se pierde lo que se escribió.
-- **RN-40** Al registrar, debajo del campo se ve la equivalencia en la otra unidad ("≈ 43.1 kg"). Mover el deslizador convierte el número escrito (95 lb → 43.1 kg) y volver a la unidad original lo devuelve exacto (95 lb), sin errores de redondeo. Cada serie guarda su propia unidad, así que se puede cambiar de una serie a otra.
+- **RN-40** Al registrar, debajo del campo se ve la equivalencia en la otra unidad ("Son 43.1 kg"). Mover el deslizador convierte el número escrito (95 lb → 43.1 kg) y volver a la unidad original lo devuelve exacto (95 lb), sin errores de redondeo. Cada serie guarda su propia unidad, así que se puede cambiar de una serie a otra.
 - **RN-41** Un desplegable ("Como se registró", "En kg", "En lb") decide cómo se ven todos los pesos: sesión anterior, referencia, series de hoy, listado, comparación, pop-up y resumen del calendario. La elección se recuerda y aplica en toda la app. En su unidad original el peso se muestra exacto; convertido, con un decimal. Un peso sumado en kg y lb (RN-69) no tiene una sola unidad de registro: "Como se registró" lo muestra como total en la unidad preferida (RN-71). Si un grupo de series mezcla unidades y se ve "como se registró", el resumen va en kg.
 - **RN-42** La regla de sobrecarga (RN-25 a RN-29) compara siempre en kg, así que cambiar de unidad entre sesiones no altera el resultado: 45 lb (20.4 kg) supera a 20 kg. Los valores del pop-up (volumen, faltante y peso de la serie adicional) se muestran en la unidad elegida.
 
@@ -99,12 +99,12 @@
 
 ## O. Peso corporal
 
-- **RN-54** Se registra un peso corporal por fecha (la del teléfono), entre 20 y 400 kg, en kg o lb con el deslizador; −/+ mueven 0.1 kg o 0.2 lb. Guardar otra vez el mismo día lo reemplaza. Se registra desde el recordatorio (RN-58) o tocando cualquier día, hasta hoy, en el calendario del Perfil (RN-56), donde también se corrige o se borra (con dos toques). En el calendario del inicio, cada día con peso lo muestra en pequeño ("72.4", en la unidad de la vista). El cambio frente al registro anterior va en color neutro. Se guarda primero en el teléfono, se envía con la cola (RN-36) y va en el respaldo.
+- **RN-54** Se registra un peso corporal por fecha (la del teléfono), entre 20 y 400 kg, en kg o lb con el deslizador; −/+ mueven 0.1 kg o 0.2 lb. Guardar otra vez el mismo día lo reemplaza. Se registra desde el recordatorio (RN-58) o tocando cualquier día, hasta hoy, en el calendario del Perfil (RN-56), donde también se corrige o se borra (con dos toques). En el calendario del inicio, cada día con peso lleva un punto blanco, y al pie la franja "Tu peso" muestra el último peso del mes que se ve, una línea con sus registros y el cambio entre el primero y el último (en la unidad de la vista); tocarla abre el Perfil. El cambio frente al registro anterior va en color neutro. Se guarda primero en el teléfono, se envía con la cola (RN-36) y va en el respaldo.
 - **RN-55** El recordatorio de los domingos pasó a ser configurable: ver RN-58.
 
 ## P. Perfil
 
-- **RN-56** El ícono de persona, arriba en el inicio, abre el Perfil. Tiene: altura (en cm, entre 100 y 250), peso actual con su cambio frente al anterior, IMC (RN-57), gráfica del peso, calendario de pesos y fotos, fotos de progreso (RN-59 a RN-60) y almacenamiento (RN-61). En el calendario del Perfil, cada día muestra su peso en pequeño y un punto ámbar si tiene fotos (con el número si son varias). Se puede tocar cualquier día hasta hoy para registrar, corregir o borrar el peso y para ver o agregar fotos de ese día.
+- **RN-56** El ícono del brazo, arriba en el inicio, abre el Perfil. Tiene: altura (en cm, entre 100 y 250), peso actual con su cambio frente al anterior, IMC (RN-57), gráfica del peso, calendario de pesos y fotos, fotos de progreso (RN-59 a RN-60) y almacenamiento (RN-61). En el calendario del Perfil, cada día muestra su peso en pequeño y un punto ámbar si tiene fotos (con el número si son varias). Se puede tocar cualquier día hasta hoy para registrar, corregir o borrar el peso y para ver o agregar fotos de ese día.
 - **RN-57** IMC = peso ÷ altura² (en metros), con el último peso registrado. Categorías de la OMS: bajo peso (menos de 18.5), normal (menos de 25), sobrepeso (menos de 30) y obesidad. Siempre va con la advertencia: el IMC solo usa peso y altura y no distingue músculo de grasa, así que con mucha masa muscular puede salir alto sin que signifique exceso de grasa. La gráfica muestra el peso en el tiempo (3 meses, 6 meses, 1 año o todo) en la unidad de la vista, con el cambio en el periodo, el mínimo y el máximo.
 
 ## Q. Recordatorios

@@ -3,6 +3,7 @@ import { cambiarMantenerPantalla, useMantenerPantallaActivado, wakeLockDisponibl
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, guardarClave, obtenerClave } from '../api/cliente'
 import { avisar } from '../componentes/Aviso'
+import { Fondo } from '../componentes/Fondo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import type { Frecuencia } from '../api/tipos'
@@ -65,6 +66,7 @@ export function Ajustes({ onVolver }: { onVolver: () => void }) {
 
   return (
     <main className="pantalla">
+      <Fondo foto="ladrillo" />
       <header className="barra">
         <button type="button" className="boton-icono" onClick={onVolver} aria-label="Volver al inicio">
           <Icono nombre="atras" />

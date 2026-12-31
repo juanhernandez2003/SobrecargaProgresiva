@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { duracion, duracionEditable, leerDuracion } from '../dominio/formato'
+import { anchoCampo } from './Stepper'
 
 export const TIEMPO_MAX_SEG = 36_000 // RN-45: 10 h
 
@@ -75,6 +76,7 @@ export function CampoTiempo({
             placeholder={meta !== null ? duracionEditable(meta) : guia !== null ? duracionEditable(guia) : '0:30'}
             aria-label={etiqueta}
             readOnly={corriendo}
+            style={{ width: `max(3ch, ${anchoCampo(corriendo ? duracionEditable(transcurrido) : valor)})` }}
             onFocus={(e) => e.target.select()}
           />
           <span className="stepper-sufijo">{/^\s*\d+\s*$/.test(valor) ? 's' : ''}</span>

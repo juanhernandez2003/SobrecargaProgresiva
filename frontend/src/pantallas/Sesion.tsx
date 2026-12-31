@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Comparacion } from '../componentes/Comparacion'
 import { TarjetaTransicion, transicionDe } from '../componentes/DescansoEntreEjercicios'
 import { EstadoSync } from '../componentes/EstadoSync'
+import { Fondo } from '../componentes/Fondo'
 import { Icono } from '../componentes/Icono'
 import { Hoja } from '../componentes/Hoja'
 import { Insignia } from '../componentes/Insignia'
@@ -9,7 +10,7 @@ import { SelectorVista } from '../componentes/SelectorVista'
 import { textoMeta } from '../componentes/Sugerencia'
 import { estancado, sugerencia } from '../dominio/progresion'
 import { useVista } from '../estado/vista'
-import { colorDia, mmss, reloj, resumenAnterior, resumenSeries } from '../dominio/formato'
+import { colorDiaTexto, mmss, reloj, resumenAnterior, resumenSeries } from '../dominio/formato'
 import { evaluarSobrecarga } from '../dominio/sobrecarga'
 import {
   abrirEjercicio, estadoEjercicio, finalizarSesion, hayEjercicioEnCurso, planeadas, segundosEntreno, segundosTransicion,
@@ -64,6 +65,7 @@ export function Sesion({
 
   return (
     <main className="pantalla">
+      <Fondo foto="luces" />
       <header className="barra">
         <div>
           <p className="barra-sub">
@@ -72,7 +74,7 @@ export function Sesion({
             </span>{' '}
             · Día {sesion.diaPosicion}
           </p>
-          <h1 className="barra-titulo" style={{ color: colorDia(sesion.diaNombre) }}>
+          <h1 className="barra-titulo" style={{ color: colorDiaTexto(sesion.diaNombre) }}>
             {sesion.diaNombre}
           </h1>
         </div>

@@ -89,7 +89,7 @@ export function EditorDrops({
         return (
           <div key={d.clave} className="dropset entra">
             <div className="dropset-cabecera">
-              <span className="dropset-titulo">Dropset {drops.length > 1 ? i + 1 : ''}</span>
+              <span className="dropset-titulo">Dropset{drops.length > 1 ? ` ${i + 1}` : ''}</span>
               <button type="button" className="dropset-quitar" onClick={() => onCambio(drops.filter((_, j) => j !== i))}>
                 Quitar
               </button>

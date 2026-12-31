@@ -205,6 +205,11 @@ export function colorDia(nombre: string): string {
   return paleta[h % paleta.length]
 }
 
+/** El mismo color del día, más claro: para usarlo como letra sobre el fondo oscuro. */
+export function colorDiaTexto(nombre: string): string {
+  return colorDia(nombre).replace(')', '-texto)')
+}
+
 /** UUID que funciona también fuera de HTTPS (randomUUID solo existe en contextos seguros). */
 export function uuid(): string {
   if (typeof crypto.randomUUID === 'function' && window.isSecureContext) return crypto.randomUUID()

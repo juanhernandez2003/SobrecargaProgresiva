@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 import { leerNumero } from '../dominio/formato'
 
+/** Ancho del campo según lo escrito (el punto y los dos puntos ocupan menos), para que la unidad quede pegada al número. */
+export function anchoCampo(texto: string): string {
+  const letras = [...(texto || '0')].reduce((t, c) => t + (/[.,:]/.test(c) ? 0.45 : 1), 0)
+  return `${(letras + 0.2).toFixed(2)}ch`
+}
+
 /**
  * Campo numérico con botones − y +. Acepta coma o punto.
  * `alVacio` decide qué valor poner cuando se toca −/+ con el campo vacío (RN-17).
@@ -39,13 +45,14 @@ export function Stepper({
         <button type="button" className="stepper-boton" aria-label={`Menos ${etiqueta}`} onClick={() => mover(-1)}>
           −
         </button>
-        <label className="stepper-campo">
+        <label className={`stepper-campo ${valor.length > 5 ? 'largo' : ''}`}>
           <input
             value={valor}
             onChange={(e) => onCambio(e.target.value)}
             inputMode={decimal ? 'decimal' : 'numeric'}
             enterKeyHint="done"
-            placeholder={placeholder}
+            placeholder={placeholder || '0'}
+            style={{ width: anchoCampo(valor || placeholder || '0') }}
             aria-label={etiqueta}
             onFocus={(e) => e.target.select()}
           />
