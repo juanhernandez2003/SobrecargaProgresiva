@@ -14,8 +14,8 @@ const trazos: Record<string, string> = {
   lapiz: 'M4 20h4L19 9l-4-4L4 16v4z',
   reloj: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   nube: 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z',
-  // RN-56: silueta de persona (cabeza y hombros)
-  persona: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
+  // RN-56: brazo mostrando el bíceps (abre el Perfil)
+  biceps: 'M2 15c1.5-3 4-4.5 6.5-4.5 2.2 0 4 1 5 2.8l1-4.8h-2a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h4a2.5 2.5 0 0 1 2.4 1.8C20.3 8.5 22 13 22 16.5c0 2-1.2 3.2-3 3.4-2 1.6-4.6 2.3-7.2 2.3-3.2 0-5.6-1-7.3-2.7-.8.1-1.6.3-2.5.5M13.5 13.3c.6 1 .8 2 .6 3.2',
   camara: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   compartir: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   comparar: 'M12 3v18M4 6h5v12H4zM15 6h5v12h-5z',

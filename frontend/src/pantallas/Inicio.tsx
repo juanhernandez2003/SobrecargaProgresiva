@@ -4,16 +4,17 @@ import type { DiaCalendario, DiaCiclo, InicioDto, ResumenSesion } from '../api/t
 import { Calendario } from '../componentes/Calendario'
 import { avisar } from '../componentes/Aviso'
 import { EstadoSync } from '../componentes/EstadoSync'
+import { Fondo } from '../componentes/Fondo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { LiberarEspacio } from '../componentes/LiberarEspacio'
 import { Recordatorios } from '../componentes/Recordatorios'
+import { TiraPeso } from '../componentes/TiraPeso'
 import { VistaGeneral } from '../componentes/VistaGeneral'
 import { ResumenSesionVista } from '../componentes/ResumenSesionVista'
-import { colorDia, fechaCorta, num, textoPeso, unidadDe, unidadVisible } from '../dominio/formato'
+import { colorDia, colorDiaTexto, fechaCorta, num } from '../dominio/formato'
 import { cargarAlmacenamiento, UMBRAL_AVISO, useAlmacenamiento } from '../estado/fotos'
 import { usePesosCorporales } from '../estado/pesoCorporal'
-import { useVista } from '../estado/vista'
 import { pendientes } from '../estado/cola'
 import {
   calendarioCacheado, cargarCalendario, cargarInicio, cargarPlanes, inicioCacheado, planesParaEmpezar,
@@ -31,7 +32,6 @@ export function Inicio({
 }) {
   const sesion = useSesion()
   const pesos = usePesosCorporales()
-  const vista = useVista()
   const almacenamiento = useAlmacenamiento()
   const [liberando, setLiberando] = useState(false)
   const [inicio, setInicio] = useState<InicioDto | null>(inicioCacheado)
@@ -101,11 +101,8 @@ export function Inicio({
 
   const primeraFecha = inicio?.primeraFecha ?? ultima?.fecha ?? null
 
-  // RN-56: el peso corporal va en pequeño en cada día del calendario
-  const pesosCalendario = useMemo(() => new Map(pesos.map((p) => {
-    const u = unidadVisible(vista, unidadDe(p))
-    return [p.fecha, textoPeso(p.peso, u, u === unidadDe(p)).replace(/ (kg|lb)$/, '')]
-  })), [pesos, vista])
+  // RN-54: el calendario marca con un punto los días con peso; el valor va en la franja de abajo
+  const diasConPeso = useMemo(() => new Set(pesos.map((p) => p.fecha)), [pesos])
   const extraVista = useMemo(() => (ultima
     ? [{ fecha: ultima.fecha, sesionId: ultima.sesionId, diaRutinaId: ultima.diaRutinaId, diaNombre: ultima.diaNombre }]
     : []), [ultima])
@@ -163,16 +160,17 @@ export function Inicio({
   }
 
   const hayRutina = dias.length > 0
-  const textoBoton = sesion || activaServidor ? 'Continuar sesión' : 'Empezar'
+  const textoBoton = sesion || activaServidor ? 'Continuar sesión' : 'Iniciar'
   const diaSesion = sesion ? `Día ${sesion.diaPosicion}: ${sesion.diaNombre}` : null
 
   return (
     <main className="pantalla inicio">
+      <Fondo foto="pesa" />
       <header className="barra">
         <span className="marca">Sobrecarga</span>
         <div className="barra-acciones">
           <button type="button" className="boton-icono" onClick={() => onIr('perfil')} aria-label="Perfil">
-            <Icono nombre="persona" />
+            <Icono nombre="biceps" />
           </button>
           <button type="button" className="boton-icono" onClick={() => onIr('rutina')} aria-label="Rutina">
             <Icono nombre="rutina" />
@@ -230,7 +228,7 @@ export function Inicio({
           <h1 className="hoy-dia">
             {diaSesion ?? (dia ? (
               <>
-                Día {dia.posicion}: <span style={{ color: colorDia(dia.nombre) }}>{dia.nombre}</span>
+                Día {dia.posicion}: <span style={{ color: colorDiaTexto(dia.nombre) }}>{dia.nombre}</span>
               </>
             ) : '–')}
           </h1>
@@ -253,7 +251,8 @@ export function Inicio({
         resaltar={resaltar}
         onMes={moverMes}
         onTocar={(d) => void abrirResumen(d)}
-        pesos={pesosCalendario}
+        diasConPeso={diasConPeso}
+        pie={<TiraPeso pesos={pesos} anio={anio} mes={mes} onAbrir={() => onIr('perfil')} />}
       />
       {abriendoResumen && <p className="tenue centrado">Cargando resumen…</p>}
 

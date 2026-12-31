@@ -114,7 +114,7 @@ export function CampoPeso({
       />
       {equivalencia && (
         <p className="equivalencia">
-          {pesoKg !== null && pesoKg > 0 ? `≈ ${numPeso(pesoKg, otra, false)} ${etiquetaUnidad(otra)}` : ' '}
+          {pesoKg !== null && pesoKg > 0 ? `Son ${numPeso(pesoKg, otra, false)} ${etiquetaUnidad(otra)}` : ' '}
         </p>
       )}
     </div>

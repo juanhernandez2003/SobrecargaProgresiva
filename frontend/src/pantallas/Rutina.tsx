@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/cliente'
 import type { DiaDto, EjercicioCatalogo, EjercicioDiaDto, EjercicioDiaRequest, Medida, RutinaDto } from '../api/tipos'
 import { avisar } from '../componentes/Aviso'
+import { Fondo } from '../componentes/Fondo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { CampoPeso, pesoEnKg, valorInicial, type ValorPeso } from '../componentes/CampoPeso'
@@ -59,6 +60,7 @@ export function Rutina({ onVolver }: { onVolver: () => void }) {
 
   return (
     <main className="pantalla">
+      <Fondo foto="mancuernas" />
       <header className="barra">
         <button type="button" className="boton-icono" onClick={onVolver} aria-label="Volver al inicio">
           <Icono nombre="atras" />

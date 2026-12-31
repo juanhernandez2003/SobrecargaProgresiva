@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from 'react'
 import type { DiaCalendario } from '../api/tipos'
 import { colorDia, hoyIso } from '../dominio/formato'
 import { Icono } from './Icono'
@@ -11,7 +12,7 @@ const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
  * primera sesión, muestra "Descanso". RN-35: `resaltar` anima la fecha recién terminada.
  */
 export function Calendario({
-  anio, mes, sesiones, primeraFecha, resaltar, onMes, onTocar, pesos,
+  anio, mes, sesiones, primeraFecha, resaltar, onMes, onTocar, diasConPeso, pie,
 }: {
   anio: number
   mes: number
@@ -20,8 +21,10 @@ export function Calendario({
   resaltar: string | null
   onMes: (delta: number) => void
   onTocar: (d: DiaCalendario) => void
-  /** RN-56: peso corporal de cada fecha, ya como texto corto ("72.4"). */
-  pesos?: Map<string, string>
+  /** RN-54: fechas con peso corporal registrado; se marcan con un punto. */
+  diasConPeso?: Set<string>
+  /** Lo que va debajo de los días, dentro de la misma tarjeta. */
+  pie?: ReactNode
 }) {
   const hoy = hoyIso()
   const diasMes = new Date(anio, mes + 1, 0).getDate()
@@ -48,12 +51,13 @@ export function Calendario({
           </span>
         ))}
         {descanso && <span className="cal-descanso">Descanso</span>}
-        {pesos?.get(fecha) && <span className="cal-peso">{pesos.get(fecha)}</span>}
+        {diasConPeso?.has(fecha) && <i className="punto-peso" role="img" aria-label="Peso registrado" />}
       </>
     )
     celdas.push(
       delDia.length > 0 ? (
         <button key={fecha} type="button" className={clases} onClick={() => onTocar(delDia[0])}
+          style={{ '--dia': colorDia(delDia[0].diaNombre) } as CSSProperties}
           aria-label={`${d}: ${delDia.map((s) => s.diaNombre).join(', ')}`}>
           {contenido}
         </button>
@@ -86,6 +90,7 @@ export function Calendario({
         ))}
         {celdas}
       </div>
+      {pie}
     </section>
   )
 }

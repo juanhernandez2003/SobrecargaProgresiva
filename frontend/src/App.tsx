@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { EVENTO_NO_AUTORIZADO, guardarClave, obtenerClave } from './api/cliente'
 import { useConfig } from './api/config'
 import { avisar, Avisos } from './componentes/Aviso'
+import { Fondo, precargarFondos } from './componentes/Fondo'
 import { duracionEntreno } from './dominio/formato'
 import { procesar } from './estado/cola'
 import { useMantenerPantalla } from './estado/pantalla'
@@ -35,12 +36,24 @@ export default function App() {
     const oir = () => setPidiendoClave(true)
     window.addEventListener(EVENTO_NO_AUTORIZADO, oir)
     void procesar()
-    return () => window.removeEventListener(EVENTO_NO_AUTORIZADO, oir)
+    const precarga = setTimeout(precargarFondos, 3000)
+    return () => {
+      clearTimeout(precarga)
+      window.removeEventListener(EVENTO_NO_AUTORIZADO, oir)
+    }
   }, [])
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pantalla])
+
+  // Al deslizar, el encabezado se vuelve sólido para que no se cruce con lo que pasa por debajo
+  useEffect(() => {
+    const alDeslizar = () => document.documentElement.toggleAttribute('data-bajado', window.scrollY > 6)
+    alDeslizar()
+    window.addEventListener('scroll', alDeslizar, { passive: true })
+    return () => window.removeEventListener('scroll', alDeslizar)
+  }, [])
 
   const irLista = useCallback(() => setPantalla('sesion'), [])
 
@@ -80,6 +93,7 @@ function PedirClave({ onListo, demoUrl }: { onListo: () => void; demoUrl: string
   const [clave, setClave] = useState(obtenerClave)
   return (
     <main className="pantalla">
+      <Fondo foto="ladrillo" />
       <section className="tarjeta centrada clave">
         <p className="titulo-tarjeta">API key</p>
         <p className="tenue">

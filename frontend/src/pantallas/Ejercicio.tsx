@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { LadoDto, Medida, PlanEjercicio, SerieDto, Unidad } from '../api/tipos'
 import { CambiarEjercicio } from '../componentes/CambiarEjercicio'
 import { CampoPeso, pesoEnKg, valorInicial, valorPreferido, type ValorPeso } from '../componentes/CampoPeso'
@@ -6,13 +6,14 @@ import { CampoPesoMixto, leerPesoMixto, partesIniciales } from '../componentes/C
 import { CampoTiempo, TIEMPO_MAX_SEG } from '../componentes/CampoTiempo'
 import { TransicionCompacta, transicionDe } from '../componentes/DescansoEntreEjercicios'
 import { dropDesde, EditorDrops, validarDrops, type DropForm } from '../componentes/EditorDrops'
+import { Fondo, type Foto } from '../componentes/Fondo'
 import { Hoja } from '../componentes/Hoja'
 import { Icono } from '../componentes/Icono'
 import { SelectorVista } from '../componentes/SelectorVista'
 import { TarjetaEstancamiento, TarjetaSugerencia, textoMeta } from '../componentes/Sugerencia'
 import { Stepper } from '../componentes/Stepper'
 import {
-  duracion, duracionEditable, etiquetaUnidad, fechaCorta, leerDuracion, leerNumero, mmss, numPeso, textoObjetivo, textoPeso,
+  colorDia, duracion, duracionEditable, etiquetaUnidad, fechaCorta, leerDuracion, leerNumero, mmss, numPeso, textoObjetivo, textoPeso,
   textoSerie, unidadDe, unidadVisible, type Vista,
 } from '../dominio/formato'
 import { estancado, pesoSegunSugerencia, sugerencia, type Sugerencia } from '../dominio/progresion'
@@ -87,7 +88,7 @@ function CampoCantidad({
   }
   if (meta !== null) {
     return (
-      <Stepper etiqueta={etiqueta ?? 'Reps'} valor={valor} onCambio={onCambio} paso={1} min={1} max={REPS_MAX}
+      <Stepper etiqueta={etiqueta ?? 'Reps'} sufijo="reps" valor={valor} onCambio={onCambio} paso={1} min={1} max={REPS_MAX}
         placeholder={String(meta)}
         // RN-66: con el campo vacío, + pone la meta y − una menos
         alVacio={(d) => (d > 0 ? meta : Math.max(1, meta - 1))} />
@@ -96,6 +97,7 @@ function CampoCantidad({
   return (
     <Stepper
       etiqueta={etiqueta ?? 'Reps'}
+      sufijo="reps"
       valor={valor}
       onCambio={onCambio}
       paso={1}
@@ -144,6 +146,12 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
   const descarga = (sesion.descargas ?? []).includes(p.ejercicioId)
   const sug = sugerencia(p, descarga)
 
+  const foto: Foto =
+    fase === 'previa' ? 'ladrillo'
+      : fase === 'descanso' ? 'mancuernas'
+        : fase === 'evaluacion' ? (evaluarSobrecarga(anterior, hoy).resultado === 'NO_LOGRADA' ? 'ladrillo' : 'luces')
+          : p.unilateral ? 'luces' : medidaDe(p) === 'TIEMPO' ? 'ladrillo' : 'espejo'
+
   function volver() {
     volverALista()
     onVolver()
@@ -166,7 +174,8 @@ export function Ejercicio({ onVolver }: { onVolver: () => void }) {
         : `Serie ${n} de ${total}`
 
   return (
-    <main className="pantalla ejercicio-pantalla">
+    <main className="pantalla ejercicio-pantalla" style={{ '--dia': colorDia(sesion.diaNombre) } as CSSProperties}>
+      <Fondo foto={foto} />
       <header className="barra">
         <button type="button" className="boton-icono" onClick={volver} aria-label="Volver a los ejercicios">
           <Icono nombre="atras" />
@@ -346,41 +355,40 @@ function Previa({
   )
 }
 
-/** Referencia de la serie n de la sesión anterior (RN-15), en la unidad de la vista (RN-41). */
+/**
+ * RN-15 y RN-66: lo que toca en la serie n. Manda la meta de hoy; lo de la sesión anterior va debajo, más pequeño, en la
+ * unidad de la vista (RN-41). Sin meta, manda la serie anterior. `encendida` la pinta con el color del día de rutina.
+ */
 function Referencia({
-  p, n, titulo, vista, sug,
-}: { p: PlanEjercicio; n: number; titulo: string; vista: Vista; sug: Sugerencia | null }) {
+  p, n, titulo, vista, sug, encendida = false,
+}: { p: PlanEjercicio; n: number; titulo: string; vista: Vista; sug: Sugerencia | null; encendida?: boolean }) {
   const anterior = p.anterior?.series ?? []
   const ref = anterior[n - 1]
   const ultima = anterior[anterior.length - 1]
-  const meta = sug?.metas[n - 1]
+  const medida = medidaDe(p)
+  const meta = sug && sug.metas[n - 1] !== undefined ? textoMetaSerie(p, sug, n, vista) : null
+  const descanso = ref && ref.descansoSeg !== null ? ` · descanso ${mmss(ref.descansoSeg)}` : ''
+
+  let valor: string
+  let detalle: string | null = null
+  if (meta !== null) {
+    valor = meta
+    if (ref) detalle = `La vez pasada: ${textoSerie(ref, vista, medida)}${descanso}`
+  } else if (ref) {
+    valor = textoSerie(ref, vista, medida)
+    detalle = `La vez pasada · ${fechaCorta(p.anterior!.fecha)}${descanso}`
+  } else if (p.anterior) {
+    valor = 'Sin datos para esta serie'
+    if (ultima) detalle = `Última de la sesión anterior: ${textoSerie(ultima, vista, medida)}`
+  } else {
+    valor = textoObjetivo(p.repsMin, p.repsMax, medida)
+    detalle = 'Primera vez: este es tu objetivo'
+  }
   return (
-    <section className="tarjeta referencia entra">
+    <section className={`tarjeta referencia entra ${encendida ? 'encendida' : ''}`}>
       <p className="referencia-titulo">{titulo}</p>
-      {sug && meta !== undefined && (
-        <p className="meta-serie">
-          Meta: <b>{textoMetaSerie(p, sug, n, vista)}</b>
-        </p>
-      )}
-      {ref ? (
-        <>
-          <p className="referencia-valor">{textoSerie(ref, vista, medidaDe(p))}</p>
-          <p className="tenue">
-            Sesión anterior · {fechaCorta(p.anterior!.fecha)}
-            {ref.descansoSeg !== null ? ` · descansaste ${mmss(ref.descansoSeg)}` : ''}
-          </p>
-        </>
-      ) : p.anterior ? (
-        <>
-          <p className="referencia-valor tenue">Sin datos para esta serie</p>
-          {ultima && <p className="tenue pequeno">Última de la sesión anterior: {textoSerie(ultima, vista, medidaDe(p))}</p>}
-        </>
-      ) : (
-        <>
-          <p className="referencia-valor tenue">–</p>
-          <p className="tenue pequeno">Primera vez · objetivo {textoObjetivo(p.repsMin, p.repsMax, medidaDe(p))}</p>
-        </>
-      )}
+      <p className={`referencia-valor ${valor.length > 12 ? 'larga' : ''}`}>{valor}</p>
+      {detalle && <p className="referencia-detalle">{detalle}</p>}
     </section>
   )
 }
@@ -441,7 +449,8 @@ function FormSerie({
 
   return (
     <>
-      <Referencia p={p} n={n} vista={vista} sug={sug} titulo={`Serie ${n}${n > planeadas(p) ? ' · adicional' : ''}`} />
+      <Referencia p={p} n={n} vista={vista} sug={sug} encendida
+        titulo={n > planeadas(p) ? 'Serie adicional' : sug?.metas[n - 1] !== undefined ? 'Tu meta en esta serie' : `Serie ${n}`} />
       <section className="tarjeta formulario-serie">
         {unilateral ? (
           <>
@@ -472,10 +481,12 @@ function FormSerie({
             )}
           </>
         )}
+      </section>
+      <div className="pie">
         <button type="button" className="boton grande" disabled={!listo} onClick={guardar}>
           Terminar serie
         </button>
-      </section>
+      </div>
     </>
   )
 }
