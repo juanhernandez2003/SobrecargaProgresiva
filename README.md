@@ -15,7 +15,7 @@ I built it because I train every day and every gym app I tried showed my history
 
 ## Try the demo
 
-Open **[sobrecarga-3207.onrender.com](https://sobrecarga-3207.onrender.com)** and tap **Probar la demo** on the API key screen. No key, no sign-up: it opens a separate demo instance with eight weeks of invented Push/Pull/Legs training, so you can browse past sessions, start today's workout, log sets and see the overload check. The interface is in Spanish.
+Open the demo directly at **[sobrecarga-demo.onrender.com](https://sobrecarga-demo.onrender.com)**, or open [the app](https://sobrecarga-3207.onrender.com) and tap **Probar la demo** on the API key screen. No key, no sign-up: it is a separate demo instance with eight weeks of invented Push/Pull/Legs training, so you can browse past sessions, start today's workout, log sets and see the overload check. The interface is in Spanish.
 
 The demo runs the same Docker image with the `demo` Spring profile and an in-memory H2 database seeded at startup. It has no connection to the real database, refuses to start if one is configured, and anything you log is wiped when the free instance goes to sleep. The first load can take about a minute while it wakes up.
 
