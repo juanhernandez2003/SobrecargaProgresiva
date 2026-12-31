@@ -282,9 +282,11 @@ select:focus-visible {
   min-width: 0;
 }
 .cal-celda.vacia { background: none; }
-.cal-celda:not(.entreno) { background: none; }
-.cal-celda.entreno { background: var(--superficie-2); }
-.cal-celda.hoy { box-shadow: inset 0 0 0 1.5px var(--acento); }
+/* Días sin entreno: solo la silueta del cuadro; los días con entreno van rellenos */
+.cal-celda:not(.entreno) { background: none; border: 1px solid var(--borde); }
+.cal-celda.vacia { border: 0; }
+.cal-celda.entreno { background: var(--superficie-2); border: 1px solid transparent; }
+.cal-celda.hoy { border-color: var(--acento); box-shadow: inset 0 0 0 0.5px var(--acento); }
 .cal-num { font-size: var(--fs-sm); font-weight: 600; }
 .cal-etiqueta {
   font-size: var(--fs-2xs);
