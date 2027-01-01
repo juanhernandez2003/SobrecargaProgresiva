@@ -10,5 +10,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    include: ['src/**/*.test.ts'], // las pruebas de e2e/ las corre Playwright, no Vitest
   },
 })

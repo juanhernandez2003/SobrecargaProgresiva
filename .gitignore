@@ -8,3 +8,7 @@ backend/src/main/resources/static/
 .idea/
 .vscode/
 *.tsbuildinfo
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
