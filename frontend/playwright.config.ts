@@ -12,7 +12,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false, // la demo es una sola base en memoria: las pruebas van en orden
   workers: 1,
-  retries: enCI ? 1 : 0,
+  // Sin reintentos: un intento fallido deja la sesión abierta en la demo y el reintento ya no partiría de cero
+  retries: 0,
   reporter: enCI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4173',

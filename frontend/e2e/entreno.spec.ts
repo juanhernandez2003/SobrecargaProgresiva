@@ -34,9 +34,9 @@ test('registrar una serie y terminar la sesión', async ({ page }) => {
   // Tras guardar la serie empieza el descanso hasta la siguiente
   await expect(page.getByRole('button', { name: /Empezar serie 2/ })).toBeVisible()
 
-  // Vuelve a la lista: el ejercicio queda en curso
+  // Vuelve a la lista: el ejercicio queda en curso, con el descanso corriendo ("Descanso 0:05")
   await page.getByRole('button', { name: 'Volver a los ejercicios' }).click()
-  await expect(page.getByText('En curso')).toBeVisible()
+  await expect(page.getByText(/^(En curso|Descanso \d+:\d{2})$/)).toBeVisible()
 
   // Terminar la sesión con ejercicios pendientes pide confirmación
   await page.getByRole('button', { name: 'Terminar sesión' }).first().click()
