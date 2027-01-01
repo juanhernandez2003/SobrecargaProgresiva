@@ -34,7 +34,7 @@ export default defineConfig({
       reuseExistingServer: !enCI,
     },
     {
-      command: 'vite preview --port 4173 --strictPort', // npm run e2e deja node_modules/.bin en el PATH,
+      command: 'vite preview --port 4173 --strictPort', // npm run e2e deja node_modules/.bin en el PATH
       url: 'http://localhost:4173',
       timeout: 60_000,
       reuseExistingServer: !enCI,
